@@ -59,6 +59,47 @@ analyst effort, peak memory, disk allocation, overall case storage and
 unrelated tools are outside these measurements. Do not compare these
 durations to manual answer times or infer production performance.
 
+### Score the worksheets
+
+Run the reviewer from the checkout with Python 3.11 or newer. Replace
+the example directory with the one printed by `npm run benchmark`.
+Keep the blank `worksheet.csv` there. Use separate copies for answers.
+
+```bash
+python3 -I -S -B validation/review.py .dfa/benchmark-EXAMPLE
+python3 -I -S -B validation/review.py .dfa/benchmark-EXAMPLE run1.csv run2.csv
+```
+
+The [reviewer](validation/review.py) uses the standard library, with no
+DFA imports. It pins the version 1 input manifest and blank form, checks
+all six input digests and recalculates the 16 answers from the files.
+It then checks both the expected and observed DFA results. This checks
+the task answers, leaving runtimes and examiner references for separate
+review. The independent calculation uses the same synthetic scenario
+and is not an independent laboratory validation.
+
+With a pair of [completed worksheets](validation/worksheet.md#worksheet-format)
+the JSON also gives each run's SHA-256, task status, self-reported
+assistance, correct answers by method and the IDs lacking references.
+`differences` lists tasks with a different result state or answer. Two
+identical wrong answers are still wrong. A blank result without an answer
+counts as not run. Scores include answers with missing references and
+assisted answers. Inspect the original worksheets before drawing
+conclusions. References, notes and submitted answers stay out of the
+JSON. Treat product names and version labels as untrusted.
+
+- Keep both files under 1 MiB with at most 16,384 characters per field.
+  Provide a consistent product, version and run number in at least one
+  row per file. Run order and row order do not matter.
+- Integer comparisons allow leading zeros. Text is case-sensitive.
+  Use `YYYY-MM-DDTHH:MM:SS[.fraction]Z` or an explicit signed offset.
+  Comparison retains up to nine fractional digits. An unknown offset
+  or insufficient precision to reproduce the instant cannot match.
+- A malformed submission, changed exercise or incorrect DFA result exits
+  unsuccessfully. A valid pair with incorrect examiner answers returns
+  a successful assessment with counts. A matching answer or a nonempty
+  reference does not establish how the examiner obtained it.
+
 ## Optional browser checks
 
 The [viewer exercise](validation/viewer.mjs) uses an isolated temporary
@@ -137,8 +178,9 @@ operations matched the direct engine in two passes on these samples.
 This tests transfer and preservation of engine results. There is no
 ground-truth claim about whether a particular system was compromised.
 The [public validation workflow](.github/workflows/validation.yml) checks
-the same expectations on hosted macOS and Ubuntu runners separately from
-the fast unit suite. Consult the checks for the exact commit of interest.
+the same expectations on hosted Intel macOS and Ubuntu runners. The
+fast suite uses `macos-latest` and `ubuntu-latest`. Consult the checks
+for the exact commit of interest.
 
 ### Linux socket addresses
 

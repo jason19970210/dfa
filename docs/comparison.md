@@ -23,8 +23,9 @@ prepare two workloads, a fixed input manifest and a 16-question worksheet.
 Give each reviewer the same files and a blank form. Keep the answer key
 and DFA working cases separate. Use authorized installations of each
 application and retain the version, settings, references and elapsed time
-for both runs. Report untreated inputs, assisted answers and inconsistent
-results separately. These are exported-artifact tasks. They cannot
+for both runs. [Score the two worksheets](../VALIDATION.md#score-the-worksheets)
+and review references separately. Report untreated inputs, assisted
+answers and inconsistent results separately. These are exported-artifact tasks. They cannot
 measure device acquisition, recovery rates or coverage of native formats.
 
 ## What to measure next

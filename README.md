@@ -48,7 +48,10 @@ Use its printed `home` as `DFA_HOME` to reopen it in the CLI.
 Run `npm run benchmark` from a checkout to prepare a reproducible
 [examiner exercise](VALIDATION.md#examiner-exercise). It generates six
 synthetic inputs, a blank worksheet and a separate DFA answer key for
-16 tasks. The larger input contains 30,000 journal records.
+16 tasks. The larger input contains 30,000 journal records. An independent
+[Python reviewer](VALIDATION.md#score-the-worksheets) recalculates the
+answers from the six files and can score two completed CSV worksheets
+for the same product and version.
 
 ## Quick start
 

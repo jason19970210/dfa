@@ -22,6 +22,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   limitations and evidence-handling guidance.
 - `npm run benchmark` prepares six synthetic inputs, a blank examiner
   worksheet and separate measured answers to 16 tasks from a checkout.
+  An independent Python reviewer verifies the observations and scores
+  paired examiner worksheets, including reference gaps and differences
+  between runs.
 - `DISCLAIMER.md`, `SECURITY.md`, this changelog.
 - Continuous integration on Linux and macOS.
 

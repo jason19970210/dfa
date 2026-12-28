@@ -22,7 +22,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # Fast CI stays on macos-latest (ARM64). Run the full samples on
+        # Intel macOS to cover a second architecture and a separate pool.
+        os: [ubuntu-latest, macos-26-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 115
     steps:

@@ -37,6 +37,21 @@ on a mismatch. Keep all processing offline.
    of any filters. Report disagreement between runs. Preserve the
    original files and each output digest.
 
+## Worksheet format
+
+Keep the original column names, questions and task IDs. Save as a UTF-8
+comma-separated file with all 16 tasks. Enter the product name, version
+and run number (1 or 2) in the corresponding columns. Keep each value
+consistent within a file. Enter nonnegative decimal seconds if available.
+Leave the answer blank for anything other than `answered`. Include the
+date and UTC offset on times, using `Z` for UTC. Preserve fractional
+seconds and avoid automatic spreadsheet conversions.
+
+Start the Notes field for each answer with `[native]` if the tested
+application alone produced it, or `[assisted]` if a person or another
+tool helped. Leave unclassified answers unmarked. Keep exact references
+and describe any assistance after the marker.
+
 ## Evaluation
 
 An independent reviewer compares the submitted answers to the withheld
