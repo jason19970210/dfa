@@ -3,7 +3,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { join } from "node:path";
-import { chmodSync, copyFileSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { tempDir } from "../testing/tempDir.js";
 import { sha256Hex } from "../custody/canonical.js";
 import { createServer } from "../server/index.js";
@@ -50,8 +50,36 @@ it("isolates the optional disk engine", async () => {
   });
 });
 
+it("rejects adjacent segment names before the engine can read an unregistered source", async () => {
+  const outside = join(tempDir("dfa-unregistered-"), "other.img");
+  writeFileSync(outside, "unregistered");
+  for (const [first, second] of [
+    ["a.001", "a.002"],
+    ["b_000", "b_001"],
+    ["c.00", "c.01"],
+    ["d_01", "d_02"],
+    ["e.AAA", "e.AAB"],
+    ["f_aa", "f_ab"],
+    ["xaaa", "xaab"],
+    ["xaa", "xab"],
+    ["g.bin", "g(2).bin"],
+    ["h.dmg", "h.002.dmgpart"],
+  ]) {
+    const path = join(root, first);
+    writeFileSync(path, "first segment", { mode: 0o400 });
+    const evidenceId = await register(path);
+    symlinkSync(outside, join(root, second));
+    await call("dfa_disk_partitions", { caseId, evidenceId }, "disk_split_unsupported");
+  }
+  const { runs } = await call("dfa_case_show", { caseId });
+  expect(runs).toHaveLength(10);
+  for (const r of runs) expect(r).toMatchObject({ status: "failed", errorCode: "disk_split_unsupported" });
+  expect(readdirSync(join(home, "cases", caseId, "objects"))).toEqual([]);
+  expect(readFileSync(outside, "utf8")).toBe("unregistered");
+}, 15000);
+
 it("stores binary bytes only on full extraction and never uses returned names as paths", async () => {
-  const path = join(root, "disk.img");
+  const path = join(root, "single.bin");
   writeFileSync(path, "stand-in");
   const evidenceId = await register(path);
   const bins = tempDir("dfa-fake-disk-");
@@ -61,7 +89,9 @@ it("stores binary bytes only on full extraction and never uses returned names as
       `#!${process.execPath}
 const args=process.argv.slice(2);
 if(args.includes("-V")) console.log("The Sleuth Kit ver 4.15.0")
-else if("${name}"==="fls"){
+else if(!args.some(arg => arg.endsWith(".raw") && require("node:fs").readFileSync(arg,"utf8")==="stand-in")){
+  process.exitCode=2;
+}else if("${name}"==="fls"){
  const stamp="2024-01-01 00:00:00 (UTC)";
  for (const [inode,size] of [[42,4],[43,6],[44,104857600]]) {
    console.log(["r/r * "+inode+":","../../hostile.sh",stamp,stamp,stamp,stamp,size,0,0].join("\\t"));
@@ -82,9 +112,12 @@ else if("${name}"==="fls"){
   await call("dfa_disk_extract_file", { ...args, fileId: "43" }, "disk_incomplete");
   await call("dfa_disk_extract_file", { ...args, fileId: "44" }, "evidence_too_large");
   await call("dfa_disk_extract_file", { ...args, fileId: "45" }, "disk_entry_unknown");
+  writeFileSync(join(root, "single(2).bin"), "unregistered");
+  await call("dfa_disk_extract_file", { ...args, fileId: "42" }, "disk_split_unsupported");
   expect((await call("dfa_case_show", { caseId })).evidence).toHaveLength(2);
   expect((await call("dfa_case_verify", { caseId, rehashSources: true })).ok).toBe(true);
-});
+  expect(readdirSync(join(home, "cases", caseId)).sort()).toEqual(["journal.jsonl", "objects"]);
+}, 15000);
 
 it.skipIf(!publicSamples || !realEngine)(
   "reads DFTT 6 and 7 and verifies deleted files including an alternate stream",
@@ -118,6 +151,26 @@ it.skipIf(!publicSamples || !realEngine)(
       expect(sha256Hex(readFileSync(path))).toBe(hash);
     }
     expect((await call("dfa_case_verify", { caseId, rehashSources: true })).ok).toBe(true);
+  },
+  30000,
+);
+
+it.skipIf(!publicSamples || !realEngine)(
+  "refuses a split DFTT image when only its first 4096 bytes were registered",
+  async () => {
+    vi.stubEnv("DFA_TSK_BIN_DIR", realEngine);
+    const bytes = readFileSync(join(publicSamples!, "6-undel-fat.dd"));
+    expect(sha256Hex(bytes)).toBe("e6f1f3bc53d426ae6f81b2d7b75598bc95f7447853e38b8f9ca1d1b65f7b3512");
+    const path = join(root, "exercise.001");
+    writeFileSync(path, bytes.subarray(0, 4096), { mode: 0o400 });
+    writeFileSync(join(root, "exercise.002"), bytes.subarray(4096), { mode: 0o400 });
+    const evidenceId = await register(path);
+    await call("dfa_disk_list_directory", { caseId, evidenceId, filesystem: "fat" }, "disk_split_unsupported");
+    const state = await call("dfa_case_show", { caseId });
+    expect(state.runs).toMatchObject([{ status: "failed", errorCode: "disk_split_unsupported" }]);
+    expect(state.evidence).toMatchObject([{ size: 4096, sha256: sha256Hex(bytes.subarray(0, 4096)) }]);
+    expect(readdirSync(join(home, "cases", caseId, "objects"))).toEqual([]);
+    expect(readdirSync(root).sort()).toEqual(["exercise.001", "exercise.002"]);
   },
   30000,
 );

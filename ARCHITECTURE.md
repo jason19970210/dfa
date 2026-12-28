@@ -64,6 +64,12 @@ MCP client                    CLI case actions
   will match. No network sandbox is installed by DFA.
 - The optional Sleuth Kit adapter uses `mmls`, `fls` and `icat` with raw
   input, explicit sector geometry, a fixed locale and UTC process timezone.
+  TSK can discover neighboring segments from a filename even in raw mode.
+  DFA checks for known second segments before and after the call. It gives
+  TSK a temporary, randomly named `.raw` symlink inside the private case
+  directory pointing to the verified file. The manifest records this alias
+  in the actual arguments. The evidence ID identifies the original source.
+  The alias is removed after the invocation. A hard kill may leave a link.
   FAT wall times remain unresolved. The adapter checks file ID uniqueness,
   declared size, entry type and reallocation status in a previously retained
   listing. Extraction stores bytes under their SHA-256. A recovered

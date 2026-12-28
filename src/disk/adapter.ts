@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { lstatSync, symlinkSync, unlinkSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { z } from "zod";
 import { DfaError } from "../contracts/errors.js";
@@ -19,6 +21,37 @@ export const filesystem = geometry.extend({
   startSector: z.number().int().nonnegative().default(0),
 });
 export const directory = filesystem.extend({ directoryId: address.optional() });
+// TSK 4.15 can auto-discover adjacent files even with "-i raw" and one
+// argument. Reject known split sets and isolate the path handed to TSK so
+// that a later sibling or a new naming convention cannot add unverified bytes.
+function rejectSplit(path: string) {
+  let next: string;
+  if (/[._]00?[01]$/.test(path)) next = path.slice(0, -1) + (path.endsWith("0") ? "1" : "2");
+  else if (/[._x]aaa?$/i.test(path)) next = path.slice(0, -1) + (path.endsWith("A") ? "B" : "b");
+  else if (/\.bin$/i.test(path)) next = path.slice(0, -4) + "(2).bin";
+  else if (/\.dmg$/i.test(path)) next = path.slice(0, -3) + "002.dmgpart";
+  else return;
+  if (lstatSync(next, { throwIfNoEntry: false }))
+    throw new DfaError(
+      "disk_split_unsupported",
+      "evidence",
+      "A possible second segment exists. Supply a separately verified single raw image.",
+    );
+}
+
+export async function singleImage<T>(path: string, caseDir: string, read: (image: string) => Promise<T>): Promise<T> {
+  rejectSplit(path);
+  const alias = join(caseDir, "input-" + randomUUID() + ".raw");
+  symlinkSync(path, alias);
+  try {
+    const output = await read(alias);
+    rejectSplit(path);
+    return output;
+  } finally {
+    unlinkSync(alias);
+  }
+}
+
 function bin(tool: Tool) {
   const folder = process.env.DFA_TSK_BIN_DIR;
   if (folder && !isAbsolute(folder))

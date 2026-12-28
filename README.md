@@ -18,8 +18,8 @@ each finding. Export a self-contained HTML viewer for a second examiner.
 | Linux | 3 | 17 | os-release, journalctl JSON lines, browser history, compatible memory images |
 
 The analysis **host** can be macOS or Linux. An optional local installation
-of The Sleuth Kit adds raw disk partition listing, FAT, NTFS and ext directory
-listing and extraction of individual files into a case. The evidence platform
+of The Sleuth Kit adds partition listing for single-file raw images, FAT,
+NTFS and ext directory listing and extraction of individual files into a case. The evidence platform
 describes the input. Check [input formats and limits](skills/dfir-investigate/references/platforms.md)
 and [validation coverage](VALIDATION.md) for each operation.
 
@@ -324,8 +324,8 @@ a build and the repository test suite.
 
 - Early software for reviewing acquired files. Device acquisition, unlocking,
   decryption, live response and phone memory parsing are outside its scope.
-- Raw disk support excludes container decoding, RAID reconstruction,
-  carving and whole-volume indexing. A deleted entry and a matching length
+- Raw disk support excludes split images, container decoding, RAID
+  reconstruction, carving and whole-volume indexing. A deleted entry and a matching length
   alone cannot confirm recovery. See [tested disk cases](VALIDATION.md).
 - Windows event input must be XML. Linux journal input must be exported JSON.
   Full macOS memory analysis, including Apple Silicon, remains unvalidated.

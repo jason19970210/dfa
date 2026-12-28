@@ -41,14 +41,14 @@ export function registerCaseTools(server: McpServer, version: string, exclusive:
   }
   add(
     "dfa_disk_partitions",
-    "List sector ranges in a registered raw disk using mmls. Retains a case run.",
+    "List sector ranges in a registered single-file raw disk image using mmls. Retains a case run.",
     partitionInput,
     "run",
     (q, signal) => diskRun(q, version, signal),
   );
   add(
     "dfa_disk_list_directory",
-    "List raw filesystem entries by sector offset and optional directory ID. Retains a case run.",
+    "List entries in a single-file raw image by sector offset and optional directory ID. Retains a case run.",
     directoryInput,
     "run",
     (q, signal) => diskRun(q, version, signal),

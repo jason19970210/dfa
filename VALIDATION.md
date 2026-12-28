@@ -121,8 +121,10 @@ supply public undelete exercises. The [disk tests](src/case/disk.test.ts)
 use read-only copies, check the original digests before and after, and
 compare four selected deleted entries to expected SHA-256 values. They
 also wrap the FAT fixture in a synthetic MBR at sector 2048 and verify
-the offset through extraction. The two real-engine tests are skipped
-without both environment variables.
+the offset through extraction. Another test splits the FAT fixture after
+4096 bytes. A listing of the first part must fail with `disk_split_unsupported`
+and retain no output even when the other part is present. These three
+public image checks are skipped without both environment variables.
 
 | Fixture | Selected file or stream ID | Expected SHA-256 of extracted bytes |
 |---|---|---|

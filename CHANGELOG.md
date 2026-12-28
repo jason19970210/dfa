@@ -14,7 +14,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - iOS, Android, macOS, Windows and Linux file readers, including standalone
   browser history snapshots, and macOS memory operations.
 - Optional raw image partition, directory and single-file extraction using
-  separately installed Sleuth Kit tools.
+  separately installed Sleuth Kit tools. A private single-file alias
+  isolates the source from automatic segment discovery. Detected split
+  images fail with `disk_split_unsupported`.
 - `--help` and `--version` for the CLI.
 - Reproducible validation with pinned public images and symbols, known
   limitations and evidence-handling guidance.

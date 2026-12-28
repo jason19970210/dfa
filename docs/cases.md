@@ -117,6 +117,13 @@ Install [The Sleuth Kit](https://www.sleuthkit.org/sleuthkit/) separately.
 Set `DFA_TSK_BIN_DIR` to its absolute bin directory or put the tools on the
 executable path. Check `sleuthKit` with an unfiltered `dfa_doctor`.
 
+Use a single, complete raw file. The disk engine may automatically join
+adjacent files with specific names. DFA isolates its input and returns
+`disk_split_unsupported` when it detects a potential second segment such
+as `image.002` next to `image.001`. Preserve the original files. Use a
+separately prepared and verified single-file export. An absent second
+segment cannot establish that the supplied file is complete.
+
 1. Register a raw file as `disk_image`. Use `partitions` with `caseId`,
    `evidenceId` and the known `sectorSize`, default 512 bytes. Choose a
    partition rather than a metadata or unallocated row. A filesystem-only

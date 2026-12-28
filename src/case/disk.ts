@@ -1,7 +1,7 @@
 import { z } from "zod";
 import * as tsk from "../disk/adapter.js";
 import * as m from "./model.js";
-import { execute } from "./service.js";
+import { execute, type Output } from "./service.js";
 import { retained } from "./rows.js";
 import { fail } from "./store.js";
 
@@ -39,10 +39,14 @@ export function diskRun(query: DiskQuery, version: string, signal: AbortSignal) 
         fail("disk_entry_unknown", "Select a directory listing from this image in this case.");
       const entries = retained(store, run).filter((entry) => entry.fileId === query.fileId);
       if (entries.length !== 1) fail("disk_entry_unknown", "A unique file ID must exist in the selected listing.");
-      return tsk.extract(path, entries[0], query.listingRunId, query.maxBytes, signal);
+      return tsk.singleImage<Output>(path, store.dir, (image) =>
+        tsk.extract(image, entries[0], query.listingRunId, query.maxBytes, signal),
+      );
     }
     if ("startSector" in query && query.startSector * query.sectorSize >= evidence.size)
       fail("disk_offset_invalid", "Sector offset exceeds image size.");
-    return "filesystem" in query ? tsk.listDirectory(path, query, signal) : tsk.partitions(path, query, signal);
+    return tsk.singleImage<Output>(path, store.dir, (image) =>
+      "filesystem" in query ? tsk.listDirectory(image, query, signal) : tsk.partitions(image, query, signal),
+    );
   });
 }
