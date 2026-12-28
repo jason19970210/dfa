@@ -9,6 +9,7 @@ export type Source = { target: Target; evidenceSha256: string } & (
       imageSha256: string;
       plugin: string;
       pid?: number;
+      warnings?: string[];
       bannerSummary?: ReturnType<typeof summarizeBanners>;
     }
   | { kind: "artifact"; path: string; parser: string; domain?: string }

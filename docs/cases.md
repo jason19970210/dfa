@@ -98,6 +98,8 @@ and add `caseId` to every query below.
   `case_snapshot_changed` means the journal changed. Start that query again.
 - A page can contain a `rowFragment` in place of a large item. Concatenate
   consecutive fragments for the same offset, in order, and JSON-parse once.
+  Check `notes` for limitations on the run, including missing IPv6
+  addresses from `linux.sockstat`. Recheck those sockets on a Linux host.
   Pages contain up to 200 items within a 48 KiB row budget. Totals include
   child records. The initial run response requests up to 50 rows.
 - Timelines use supported timestamp fields, keeping the original value,

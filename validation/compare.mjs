@@ -140,10 +140,31 @@ async function check(caseId, evidenceId, image, name, op) {
     }
     assert.equal(seen, rows.length);
   }
-  assert.equal(digest, expected.tools[name].digest, "Differs from reviewed baseline");
-  assert.equal(result.rowsTotal, expected.tools[name].rows, "Count differs from reviewed baseline");
+  const baseline = expected.tools[name];
+  // The host determines a single expected digest. Never try the other
+  // host's baseline or omit fields when a comparison fails.
+  const reference = baseline.byHost ? baseline.byHost[process.platform] : baseline;
+  assert(reference?.digest, "No reviewed baseline for this host");
+  assert.equal(digest, reference.digest, "Differs from reviewed baseline");
+  assert.equal(result.rowsTotal, baseline.rows, "Count differs from reviewed baseline");
+  let commonDigest = digest;
+  if (op.plugin === "linux.sockstat") {
+    const v6 = rows.filter((row) => row.Family === "AF_INET6");
+    assert.equal(v6.length, 72, "Unexpected IPv6 family count");
+    const missing = v6.filter((row) => row["Source Addr"] == null || row["Destination Addr"] == null).length;
+    assert.equal(missing, reference.missingIPv6, "IPv6 address coverage changed");
+    assert.equal(!!result.notes?.some((note) => note.includes("IPv6")), missing > 0, "Check the IPv6 warning");
+    // Only after the entire native and retained outputs passed their host
+    // checks, compare a separate copy at the coverage available on both.
+    const common = rows.map((row) =>
+      row.Family === "AF_INET6" ? { ...row, "Source Addr": null, "Destination Addr": null } : row,
+    );
+    commonDigest = signature(common, op.plugin);
+    assert.equal(commonDigest, baseline.digest, "Unexpected cross-host socket difference");
+  }
   return {
     digest,
+    commonDigest,
     rows: result.rowsTotal,
     rawDigest: manifest.stdoutHash,
     raw: sha(stdout) === manifest.stdoutHash,
@@ -193,10 +214,12 @@ try {
         console.log(
           JSON.stringify({
             name,
+            host: process.platform,
             pass: true,
             path: "MCP stdio + retained rows",
             rows: first.rows,
             digest: first.digest,
+            ...(op.plugin === "linux.sockstat" && { commonDigest: first.commonDigest }),
             seconds: first.seconds,
             repeat: second.seconds,
             rawMatchesNative: first.raw && second.raw,

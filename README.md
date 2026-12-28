@@ -189,6 +189,12 @@ For deeper macOS analysis use a compatible Intel image and matching
 [local symbols](https://volatility3.readthedocs.io/en/latest/symbol-tables.html).
 Apple Silicon memory parsing has not been validated.
 
+For Linux sockets, check IPv6 coverage on a Linux analysis host. On the
+public sample Volatility 3 v2.28.2 returned missing IPv6 addresses on
+macOS. DFA preserves the missing values. Check `warnings` in path-based
+results and `notes` in case run pages and exports. A missing address
+cannot rule out a connection. See [the cross-host check](VALIDATION.md#linux-socket-addresses).
+
 | Tool | Purpose |
 |---|---|
 | `dfa_volatility_info` | Windows metadata |

@@ -441,6 +441,36 @@ it("identifies a source changed between registration and a failed engine return"
   expect(shown.runs.at(-1)).toMatchObject({ status: "failed", errorCode: "evidence_changed" });
 });
 
+it("carries a missing IPv6 warning from the analysis into reopened pages and the review", async () => {
+  const vol = makeFakeVol();
+  const image = join(root, "linux.img");
+  copyFileSync(vol.image, image);
+  const row = { Family: "AF_INET6", "Source Addr": "::1", "Destination Addr": null };
+  vol.setOutput(JSON.stringify([row]));
+  vi.stubEnv("DFA_VOL_BIN", vol.bin);
+  const caseId = await create();
+  const { evidenceId } = await call("dfa_evidence_register", {
+    caseId,
+    path: image,
+    kind: "memory_image",
+    target: "linux",
+  });
+  const { runId, notes } = await call("dfa_case_analyze", {
+    caseId,
+    evidenceId,
+    operation: "dfa_volatility_linux_sockstat",
+  });
+  expect(notes).toEqual([expect.stringMatching(/1 .*IPv6.*Linux host/)]);
+  await client.close();
+  await connect();
+  expect(await call("dfa_result_view", { caseId, runId })).toMatchObject({ notes, items: [{ fields: row }] });
+  const { output } = await call("dfa_case_export", { caseId, format: "json" });
+  const packet = JSON.parse(readFileSync(output, "utf8"));
+  expect(packet.runs[0].notes).toEqual(notes);
+  expect(packet.rows[0].fields).toEqual(row);
+  expect((await call("dfa_case_verify", { caseId, rehashSources: true })).ok).toBe(true);
+}, 15000);
+
 it("retains the exact analysis filter in review metadata without disclosing the host command line", async () => {
   const vol = makeFakeVol();
   const image = join(root, "memory.img");

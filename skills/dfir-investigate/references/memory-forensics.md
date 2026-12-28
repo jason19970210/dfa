@@ -38,6 +38,9 @@
 Check the kernel banner and matching symbols before interpreting kernel
 structures. Deleted executables, anonymous memory and empty histories need
 corroboration. Compare unusual results against a known baseline.
+If `linux.sockstat` reports missing IPv6 addresses, check the returned
+warnings or case notes and repeat on a Linux host. Volatility 3 v2.28.2
+omitted these addresses on macOS in the public Linux exercise.
 
 ## Plugin map — macOS
 

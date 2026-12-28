@@ -37,6 +37,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   across processing. Large integer output is preserved as decimal text.
 - The plugin-existence test is reported as skipped, not passed, when no
   Volatility is configured.
+- Warn when `linux.sockstat` returns missing IPv6 addresses. Case run
+  pages surface retained notes. Validate complete host-specific socket
+  digests as well as a shared comparison on the public Linux sample.
 - Updated SDK, Zod and development dependencies. The package includes
   the Python readers, viewer, demo and operating documentation.
 

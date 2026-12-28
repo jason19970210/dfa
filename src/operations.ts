@@ -32,10 +32,26 @@ export async function memoryAnalysis(
     options,
   );
   const target = MEMORY_TOOLS[key].target;
+  // Volatility 2.28.2 compares the image's numeric protocol family against
+  // the analysis host's constants. Keep missing values intact on every host.
+  const missingIPv6 =
+    plugin === "linux.sockstat"
+      ? rows.reduce(
+          (count, row) =>
+            count +
+            Number(row.Family === "AF_INET6" && (row["Source Addr"] == null || row["Destination Addr"] == null)),
+          0,
+        )
+      : 0;
   return {
     source: {
       kind: "memory",
       target,
+      ...(missingIPv6 > 0 && {
+        warnings: [
+          `${missingIPv6} ${missingIPv6 === 1 ? "socket row lacks" : "socket rows lack"} an IPv6 address. Cross-check linux.sockstat on a Linux host before drawing conclusions.`,
+        ],
+      }),
       ...(plugin === "banners" && target !== "windows" && { bannerSummary: summarizeBanners(rows, target) }),
       image,
       imageSha256,

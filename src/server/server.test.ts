@@ -84,6 +84,24 @@ describe("MCP server contract", () => {
     expect((res.structuredContent as { rows: unknown[] }).rows).toHaveLength(1);
   });
 
+  it("warns across socket result pages when an IPv6 address is absent and preserves the raw values", async () => {
+    const client = await connect();
+    const complete = { Family: "AF_INET6", "Source Addr": "::1", "Destination Addr": "::" };
+    const missing = { ...complete, "Source Addr": null, "Destination Addr": null };
+    vol.setOutput(JSON.stringify([...Array(200).fill(complete), missing]));
+    const request = { name: "dfa_volatility_linux_sockstat", arguments: { image: vol.image } };
+    const first = (await client.callTool(request)).structuredContent as Record<string, any>;
+    expect(first.warnings).toEqual([expect.stringMatching(/1 .*IPv6.*Linux host/)]);
+    const last = (await client.callTool({ name: "dfa_result_page", arguments: first.next })).structuredContent;
+    expect(last).toMatchObject({ rows: [missing], warnings: first.warnings });
+    const stored = JSON.parse(readFileSync(join(home, "custody.jsonl"), "utf8"));
+    expect(stored.note).toContain(first.warnings[0]);
+    vol.setOutput(JSON.stringify([complete, { Family: "AF_UNIX", "Destination Addr": null }]));
+    const next = (await client.callTool(request)).structuredContent;
+    expect(next).toMatchObject({ rowsTotal: 2 });
+    expect(next).not.toHaveProperty("warnings");
+  }, 15000);
+
   it("returns a typed error envelope", async () => {
     const res = await (
       await connect()

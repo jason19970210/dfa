@@ -26,6 +26,7 @@ export class SessionResults {
     const detail = { ...source, ...parameters, expectedSha256 };
     const notes = [`rows=${rows.length}`];
     if (source.kind === "memory" && source.pid !== undefined) notes.push(`PID filter=${source.pid}`);
+    if (source.kind === "memory" && source.warnings) notes.push(...source.warnings);
     if (source.kind === "memory" && source.bannerSummary) notes.push(...source.bannerSummary.warnings);
     if (source.kind === "artifact" && source.domain !== undefined)
       notes.push(`domain filter=${JSON.stringify(source.domain)}`);

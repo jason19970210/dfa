@@ -34,7 +34,7 @@ export const platforms = {
     label: "Linux",
     start: "dfa_linux_os_release",
     limits:
-      "Kernel analysis beyond banners requires matching symbols. Journal analysis accepts journalctl JSON lines, not binary journals.",
+      "Kernel analysis beyond banners requires matching symbols. Check linux.sockstat IPv6 addresses on a Linux host. Journals require journalctl JSON lines.",
   },
 } satisfies Record<Target, { label: string; start: string; limits: string }>;
 

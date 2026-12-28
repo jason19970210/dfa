@@ -62,7 +62,7 @@ export const MEMORY_TOOLS = {
   linux_sockstat: memory(
     "linux",
     "linux.sockstat",
-    "Socket enumeration from a Linux memory image (Volatility 3 linux.sockstat). Pair with sockscan for C2 hunting.",
+    "List Linux sockets (Volatility 3 linux.sockstat). IPv6 addresses may be missing on macOS. Cross-check on a Linux host.",
   ),
   linux_sockscan: memory(
     "linux",

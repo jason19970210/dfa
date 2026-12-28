@@ -61,7 +61,10 @@ MCP client                    CLI case actions
 - Volatility runs with `--offline`, its own cache under `DFA_HOME`,
   configured local symbols, an allowed plugin and optional validated PID.
   The help probe checks availability. It cannot predict whether symbols
-  will match. No network sandbox is installed by DFA.
+  will match. No network sandbox is installed by DFA. For `linux.sockstat`,
+  missing IPv6 addresses are counted across the full output and reported
+  as a warning on path-based pages and as a note in the case manifest.
+  Reading a single run returns its retained notes. Rows remain unchanged.
 - The optional Sleuth Kit adapter uses `mmls`, `fls` and `icat` with raw
   input, explicit sector geometry, a fixed locale and UTC process timezone.
   TSK can discover neighboring segments from a filename even in raw mode.

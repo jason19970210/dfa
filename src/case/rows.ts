@@ -166,8 +166,12 @@ export function page<T>(items: Iterable<T>, q: Options) {
 }
 export function view(store: CaseStore, s: Snapshot, q: z.infer<typeof viewInput> | Query) {
   const result = page(reviewRows(store, s, q), pinned(s, q));
+  const run = q.runId ? s.runs.get(q.runId) : undefined;
+  const notes: string[] | undefined =
+    run?.status === "succeeded" ? JSON.parse(store.read(run.manifestHash!).toString("utf8")).notes : undefined;
   return {
     ...result,
+    ...(notes?.length ? { notes } : {}),
     tipHash: s.tipHash,
     excludedRuns: [...s.runs.values()].filter((r) => r.status !== "succeeded").length,
   };

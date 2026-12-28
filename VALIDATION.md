@@ -123,7 +123,9 @@ The macOS memory operations have no full image in this set.
   rows at every level of `__children`. It preserves parentage, multiplicity
   and scalar types, retaining large integers as decimal strings. It replaces
   the host-dependent `windows.info` Symbols file location with the SHA-256
-  of the pinned file. All other fields are compared. SHA-256 of the JSON
+  of the pinned file. All other fields are compared in full on each host.
+  Linux socket results also have a [cross-host check](#linux-socket-addresses).
+  SHA-256 of the JSON
   array of sorted canonical row strings is the comparison digest.
 - A failed invocation, malformed response, changed input, missing operation,
   missing child tree, count or digest difference fails the run. The output
@@ -138,9 +140,30 @@ The [public validation workflow](.github/workflows/validation.yml) checks
 the same expectations on hosted macOS and Ubuntu runners separately from
 the fast unit suite. Consult the checks for the exact commit of interest.
 
+### Linux socket addresses
+
+On this Linux sample, two direct Volatility 3 v2.28.2 runs per host
+returned 1,021 `linux.sockstat` rows on both macOS and Ubuntu ARM64.
+The 72 `AF_INET6` rows differed in two fields. Both address fields were
+null on macOS and populated on Ubuntu. The
+[upstream address reader](https://github.com/volatilityfoundation/volatility3/blob/v2.28.2/volatility3/framework/symbols/linux/extensions/network.py#L547-L600)
+compares the image's address family to the analysis host's socket
+constants. In the tested environments Python reported `AF_INET6` as
+30 on macOS and 10 on Ubuntu. Check IPv6 addresses on Linux.
+
+The validator first compares every field to the direct engine and pins
+the complete digest for the current host. It checks the number of IPv6 rows
+with a missing address and the presence of DFA's warning. Neither host can
+use the other's full digest. For an additional cross-host comparison only,
+it makes a copy with `Source Addr` and `Destination Addr` set to null on
+the IPv6 rows. The copy must match the same digest on both systems. The
+other 25 operations use one digest each. DFA never substitutes addresses
+in retained output or the report.
+
 ## Public raw filesystem images
 
-Install The Sleuth Kit separately. The local reference used 4.15.0. In
+Install The Sleuth Kit separately. Disk tests ran on macOS ARM64 with
+4.15.0 and in a network-isolated Ubuntu 24.04 ARM64 guest with 4.12.1. In
 the example below, replace the bin directory with the absolute directory
 containing `fls`, `mmls` and `icat`. The preparer has a separate disk
 selection so memory-only validation needs no disk engine or disk downloads.
@@ -173,7 +196,7 @@ public image checks are skipped without both environment variables.
 The hashes are local regression values for those entries. Only evidence
 from the individual test exercise can establish what should be recoverable.
 An additional test builds a new 16 MiB synthetic ext4 file with
-`mke2fs` 1.47.2. With `DFA_TSK_BIN_DIR` set, supply `DFA_MKE2FS_BIN` as
+`mke2fs` 1.47.2 on macOS or 1.47.0 on Ubuntu. With `DFA_TSK_BIN_DIR` set, supply `DFA_MKE2FS_BIN` as
 the absolute path to that program and rerun the disk tests. The test reads
 a nested directory, extracts a journal export, analyzes it through the Linux
 reader, checks the timeline and compares the derived digest to an independent

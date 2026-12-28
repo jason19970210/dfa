@@ -213,7 +213,8 @@ export function analyzeCase(q: z.infer<typeof model.runInput>, version: string, 
       ...analysis.execution,
       rows: analysis.rows,
       engine,
-      notes: analysis.source.kind === "memory" ? analysis.source.bannerSummary?.warnings : [],
+      notes:
+        analysis.source.kind === "memory" ? (analysis.source.warnings ?? analysis.source.bannerSummary?.warnings) : [],
     };
   });
 }
