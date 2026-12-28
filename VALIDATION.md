@@ -22,6 +22,43 @@ results, checks five input digests, 56 rows, 54 UTC events, four
 unresolved times, two findings and a smaller labelled selection. Open
 the printed HTML locally and follow a citation to the original row.
 
+## Examiner exercise
+
+From a checkout after `npm ci`, run `npm run benchmark`. It uses the
+bundled readers, Node.js and Python. The command prints the private output
+directory and exits unsuccessfully on a mismatch. Each invocation creates
+a new directory under `DFA_HOME` or the ignored `.dfa/` directory.
+
+| Output | Intended use |
+|---|---|
+| `inputs/` and `inputs.json` | Six synthetic files with pinned SHA-256 values |
+| `INSTRUCTIONS.md` and `worksheet.csv` | [Examiner instructions](validation/worksheet.md) and a blank worksheet for each product and run |
+| `dfa-result.json` | Withheld answers, DFA observations, environment, timings, selected limits and the digest of the input manifest |
+| `training-*/` and `cases/` | Private working cases for reviewing the results |
+
+Share only the first two groups with an examiner before scoring. Make a
+fresh worksheet per application and record preprocessing, unsupported
+tasks and unsuccessful runs. The [workflow comparison](docs/comparison.md)
+lists additional tests outside this exercise.
+
+The [benchmark](validation/benchmark.mjs) reopens the five-platform
+training case to check ten answers. It reads a separate synthetic
+30,000-record journal via MCP over stdio to check six more. It measures
+three queries each for typed search, timeline generation and late paging.
+It also checks that an oversized HTML export fails explicitly, a labelled
+one-row JSON export succeeds and source verification passes. The
+[repeatability test](validation/benchmark.test.mjs) runs the exercise
+twice and compares input hashes, the blank worksheet and the answers.
+
+`elapsedMs.training` includes the entire demo subprocess and its server
+restart. Load timings measure individual calls from the client through
+the response on an already connected server. The three samples include
+the first call. They use the same process and case. `retainedBytes`
+counts logical bytes in the load case object directory only. Build time,
+analyst effort, peak memory, disk allocation, overall case storage and
+unrelated tools are outside these measurements. Do not compare these
+durations to manual answer times or infer production performance.
+
 ## Optional browser checks
 
 The [viewer exercise](validation/viewer.mjs) uses an isolated temporary

@@ -16,6 +16,17 @@ total cost.
 | Hand off review | [Magnet Portable Case](https://www.magnetforensics.com/blog/the-power-of-portable-case-unleashing-evidence-discovery-for-all-investigators/) and [X-Ways evidence containers](https://www.x-ways.net/investigator/evidence_file_container.html) | Export a standalone read-only HTML snapshot with interactive review, labelled subsets, JSON or CSV. Print findings with the cited rows. | No native evidence container, export encryption, offline edits, reviewer synchronization or access revocation |
 | Explain and reproduce a result | [OpenText Forensic](https://www.opentext.com/products/forensic) describes examiner review and reporting | Record the analysis arguments, engine information, source and output digests. Reopen rows without reanalysis, cite checked row hashes, verify external checkpoints and separate observations from hypotheses. | No independent validation of all parsers, attested time, signing infrastructure, multi-user audit service or support guarantee |
 
+## Run a common exercise
+
+Use [the examiner exercise](../VALIDATION.md#examiner-exercise) to
+prepare two workloads, a fixed input manifest and a 16-question worksheet.
+Give each reviewer the same files and a blank form. Keep the answer key
+and DFA working cases separate. Use authorized installations of each
+application and retain the version, settings, references and elapsed time
+for both runs. Report untreated inputs, assisted answers and inconsistent
+results separately. These are exported-artifact tasks. They cannot
+measure device acquisition, recovery rates or coverage of native formats.
+
 ## What to measure next
 
 1. **Repeatability.** Use the same immutable inputs on each supported host

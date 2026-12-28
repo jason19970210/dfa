@@ -43,8 +43,8 @@ jobs:
       - run: npm test
       - name: Check public fixture provisioning without network
         run: python3 -m unittest discover -s validation -p 'test_*.py'
-      - name: Exercise the offline five-platform case
-        run: DFA_HOME="$RUNNER_TEMP/dfa-demo" node examples/demo.mjs
+      - name: Reproduce the five-platform case and the examiner worksheet twice
+        run: node --test validation/benchmark.test.mjs
       - name: Doctor
         run: node dist/main.js doctor
       - name: Package contents

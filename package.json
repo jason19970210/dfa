@@ -54,6 +54,7 @@
     "dev": "tsx src/main.ts",
     "doctor": "node dist/main.js doctor",
     "demo": "npm run build && node examples/demo.mjs",
+    "benchmark": "npm run build && node validation/benchmark.mjs",
     "validate": "node validation/compare.mjs",
     "validate:prepare": "python3 validation/prepare.py",
     "validate:viewer": "node validation/viewer.mjs",

@@ -6,7 +6,8 @@ SHA-256, run bounded analyses, correlate events, and cite the rows behind
 each finding. Export a self-contained HTML viewer for a second examiner.
 
 [Try a synthetic case](#try-a-case) · [Case commands](#case-workflow) ·
-[Validation](VALIDATION.md) · [Commercial workflow comparison](docs/comparison.md) ·
+[Validation](VALIDATION.md) · [Examiner exercise](VALIDATION.md#examiner-exercise) ·
+[Commercial workflow comparison](docs/comparison.md) ·
 [Limitations](#known-limitations) · [Disclaimer](DISCLAIMER.md)
 
 | Evidence target | File readers | Memory tools | Accepted evidence |
@@ -43,6 +44,11 @@ a second, two-row JSON selection. The generated case stays under a new
 Use its printed `home` as `DFA_HOME` to reopen it in the CLI.
 
 ![Offline HTML review of the synthetic Atlas case showing the UTC timeline, labels and source fields](docs/review.png)
+
+Run `npm run benchmark` from a checkout to prepare a reproducible
+[examiner exercise](VALIDATION.md#examiner-exercise). It generates six
+synthetic inputs, a blank worksheet and a separate DFA answer key for
+16 tasks. The larger input contains 30,000 journal records.
 
 ## Quick start
 

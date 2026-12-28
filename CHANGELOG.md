@@ -20,6 +20,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `--help` and `--version` for the CLI.
 - Reproducible validation with pinned public images and symbols, known
   limitations and evidence-handling guidance.
+- `npm run benchmark` prepares six synthetic inputs, a blank examiner
+  worksheet and separate measured answers to 16 tasks from a checkout.
 - `DISCLAIMER.md`, `SECURITY.md`, this changelog.
 - Continuous integration on Linux and macOS.
 
