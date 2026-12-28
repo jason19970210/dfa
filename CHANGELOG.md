@@ -6,10 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- An offline case workflow shared by MCP and the CLI with evidence IDs,
+  digest checks, durable run history, content-addressed objects, row citations,
+  search, duplicate matching, typed correlation, timelines and review labels.
+- A portable HTML viewer, JSON and CSV export with optional label scoping,
+  a five-platform demonstration and public memory comparison tests.
+- iOS, Android, macOS, Windows and Linux file readers, including standalone
+  browser history snapshots, and macOS memory operations.
+- Optional raw image partition, directory and single-file extraction using
+  separately installed Sleuth Kit tools.
 - `--help` and `--version` for the CLI.
-- A quick start that ends in a real analysis of a public Linux image, and a
-  "Symbols" section explaining what Volatility needs when it runs offline.
-- "Known limitations" and "Evidence handling" in the README.
+- Reproducible validation with pinned public images and symbols, known
+  limitations and evidence-handling guidance.
 - `DISCLAIMER.md`, `SECURITY.md`, this changelog.
 - Continuous integration on Linux and macOS.
 
@@ -19,14 +27,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   output. The Volatility arguments are part of `argsHash`, so the same call
   hashes differently from a record written before this change.
 - A new custody log is created with mode 0600. Existing logs keep their mode.
-- The report says that successful analyses are recorded, not every tool call.
-- The README and `ARCHITECTURE.md` describe only what exists: memory
-  forensics. `ROADMAP.md` is the plan. All public documents are in English.
+- Existing path-based calls keep their own journal and session pages.
+  The report limits verification statements to checked journal links.
+- Input hashes are checked before analysis. File identity is checked
+  across processing. Large integer output is preserved as decimal text.
 - The plugin-existence test is reported as skipped, not passed, when no
   Volatility is configured.
-- vitest 5; other dependencies refreshed.
-- The npm package no longer includes `ARCHITECTURE.md`; it includes
-  `DISCLAIMER.md`.
+- Updated SDK, Zod and development dependencies. The package includes
+  the Python readers, viewer, demo and operating documentation.
 
 ### Removed
 

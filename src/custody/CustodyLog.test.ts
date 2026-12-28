@@ -1,11 +1,11 @@
-import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { tempDir } from "../testing/tempDir.js";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CustodyLog, canonicalJson, sha256Hex } from "./CustodyLog.js";
 
 function freshLog(): CustodyLog {
-  const dir = mkdtempSync(join(tmpdir(), "dfa-custody-"));
+  const dir = tempDir("dfa-custody-");
   return new CustodyLog(join(dir, "custody.jsonl"));
 }
 
@@ -64,4 +64,92 @@ describe("canonicalJson hostile keys", () => {
   it("leaves ordinary output unchanged", () => {
     expect(canonicalJson({ b: 1, a: [{ d: 1, c: 2 }] })).toBe('{"a":[{"c":2,"d":1}],"b":1}');
   });
+});
+
+describe("custody integrity boundary", () => {
+  const entry = { tool: "volatility3.pslist", args: {}, output: [] };
+
+  it.each(["{", "null", "", "[]", '{"seq":999}'])(
+    "reports bad JSONL at the physical position and refuses appends (%s)",
+    (line) => {
+      const log = freshLog();
+      log.append(entry);
+      const contents = readFileSync(log.path, "utf8") + line + "\n";
+      writeFileSync(log.path, contents);
+      expect(log.verify()).toMatchObject({ ok: false, brokenAt: 2 });
+      expect(() => log.append(entry)).toThrow(/^custody_corrupt/);
+      expect(readFileSync(log.path, "utf8")).toBe(contents);
+    },
+  );
+
+  it("rejects a rehashed record with a non-sequential number", () => {
+    const log = freshLog();
+    const { hash, ...body } = log.append(entry);
+    body.seq = 99;
+    const record = { ...body, hash: sha256Hex(body.prevHash + canonicalJson(body)) };
+    writeFileSync(log.path, canonicalJson(record) + "\n");
+    expect(log.verify()).toMatchObject({ ok: false, brokenAt: 1, reason: "sequence mismatch" });
+    expect(() => log.append(entry)).toThrow(/^custody_corrupt/);
+  });
+
+  it("does not concatenate records after a missing final newline", () => {
+    const log = freshLog();
+    log.append(entry);
+    writeFileSync(log.path, readFileSync(log.path, "utf8").trimEnd());
+    expect(() => log.append(entry)).toThrow(/^custody_corrupt/);
+  });
+
+  it("checks the expected tip even on a cleanly truncated log", () => {
+    const log = freshLog();
+    const first = log.append(entry);
+    const contents = readFileSync(log.path, "utf8");
+    const second = log.append(entry);
+    expect(log.verify(second.hash)).toEqual({ ok: true });
+    writeFileSync(log.path, contents);
+    expect(log.verify(second.hash)).toMatchObject({ ok: false, reason: "tip hash mismatch" });
+    expect(new CustodyLog(log.path).verify(first.hash)).toEqual({ ok: true });
+  });
+
+  it("fails closed if another writer owns the lock", () => {
+    const log = freshLog();
+    writeFileSync(log.path + ".lock", "another writer");
+    expect(() => log.append(entry)).toThrow(/^custody_busy/);
+    expect(readFileSync(log.path + ".lock", "utf8")).toBe("another writer");
+    expect(log.readAll()).toEqual([]);
+  });
+});
+
+describe("custody file isolation", () => {
+  it("does not append to a symlink or hardlink", async () => {
+    const { linkSync, symlinkSync } = await import("node:fs");
+    for (const link of [linkSync, symlinkSync]) {
+      const log = freshLog();
+      const victim = log.path + ".image";
+      writeFileSync(victim, "");
+      link(victim, log.path);
+      expect(() => log.append({ tool: "x", args: {}, output: [] })).toThrow();
+      expect(readFileSync(victim, "utf8")).toBe("");
+    }
+  });
+});
+
+it("does not verify a missing or empty log as an intact history", () => {
+  const log = freshLog();
+  expect(log.verify()).toMatchObject({ ok: false, reason: "no custody records" });
+  writeFileSync(log.path, "");
+  expect(log.verify()).toMatchObject({ ok: false, reason: "no custody records" });
+  expect(log.append({ tool: "test", args: {}, output: [] }).seq).toBe(1);
+  expect(log.verify()).toEqual({ ok: true });
+});
+
+it("refuses a clean rollback between successful writes in the same session", () => {
+  const log = freshLog();
+  const entry = { tool: "test", args: {}, output: [] };
+  log.append(entry);
+  const first = readFileSync(log.path, "utf8");
+  log.append(entry);
+  writeFileSync(log.path, first);
+  expect(log.verify()).toMatchObject({ ok: false, reason: "custody history changed" });
+  expect(() => log.append(entry)).toThrow(/^custody_corrupt/);
+  expect(readFileSync(log.path, "utf8")).toBe(first);
 });

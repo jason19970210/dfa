@@ -1,0 +1,127 @@
+# Reproducing the validation
+
+Development testing covers specific datasets and implementations. These
+checks cannot establish the correctness of every parser on every OS build,
+independent forensic validation or equivalence to another product.
+
+## Quick checks
+
+```bash
+npm ci
+npm run lint
+npm run build
+npm test
+python3 -m unittest discover -s validation -p 'test_*.py'
+npm run demo
+```
+
+The default suite uses synthetic inputs. With `DFA_VOL_BIN` configured it
+also checks the real plugin inventory and synthetic Linux and Darwin
+banner scans. The demonstration starts the server twice, reopens stored
+results, checks five input digests, 56 rows, 54 UTC events, four
+unresolved times, two findings and a smaller labelled selection. Open
+the printed HTML locally and follow a citation to the original row.
+
+## Public memory images
+
+Use a fresh installation of Python 3.11 or 3.12, Node.js 22 or 24 and
+`curl`. Allocate several GiB outside the repository. Provisioning is
+explicit and uses the network. The analysis command uses the prepared
+files, a temporary case and a local symbol cache.
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install volatility3==2.28.2
+export DFA_VOL_BIN="$PWD/.venv/bin/vol"
+export DFA_PYTHON_BIN="$PWD/.venv/bin/python"
+export DATA="$HOME/dfa-public-validation"
+npm run validate:prepare -- "$DATA"
+npm run validate -- "$DATA"
+```
+
+Use `npm run validate -- "$DATA" linux.pslist windows.pslist` for a
+smaller check. The full run executes all 17 Linux and 9 Windows operations
+twice through the real stdio MCP server, and once directly per MCP run.
+The macOS memory operations have no full image in this set.
+
+- [Volatility Foundation public test data v0.0.1](https://github.com/volatilityfoundation/volatility3-test-data/releases/tag/v0.0.1)
+  provides the Linux sample, Windows 10 dump and symbols. The
+  [source manifest](validation/sources.json) pins the compressed and
+  extracted byte counts and SHA-256 values. The preparer refuses
+  mismatches, records the named files, times and digests, and only
+  unpacks specified members. Keep the symbol directory dedicated to
+  these data. Do not commit images, symbols, output or case files.
+- [Expected results](validation/expected.json) record the complete row
+  multiset digests and counts. The [Linux](https://github.com/volatilityfoundation/volatility3/blob/v2.28.2/test/plugins/linux/linux.py#L17-L25)
+  and [Windows](https://github.com/volatilityfoundation/volatility3/blob/v2.28.2/test/plugins/windows/windows.py#L20-L34)
+  Volatility tests provide generic process-name checks. On these specific
+  samples two direct runs showed PID 1 `init` among 133 Linux processes
+  and PID 4 `System` among 120 Windows processes.
+- The [comparison program](validation/compare.mjs) checks the retained
+  stdout and typed row object against a separate `vol -r json` invocation
+  and the pinned expectations. Every case analysis goes through MCP.
+  The two process lists are also read through every MCP continuation.
+- Comparison sorts object keys and independently sorts canonical sibling
+  rows at every level of `__children`. It preserves parentage, multiplicity
+  and scalar types, retaining large integers as decimal strings. It replaces
+  the host-dependent `windows.info` Symbols file location with the SHA-256
+  of the pinned file. All other fields are compared. SHA-256 of the JSON
+  array of sorted canonical row strings is the comparison digest.
+- A failed invocation, malformed response, changed input, missing operation,
+  missing child tree, count or digest difference fails the run. The output
+  records elapsed seconds per pair and raw byte equality as observations.
+  Raw ordering can vary. The aggregate case is verified before cleanup.
+
+In local development on macOS arm64 with Volatility 3 2.28.2, all 26
+operations matched the direct engine in two passes on these samples.
+This tests transfer and preservation of engine results. There is no
+ground-truth claim about whether a particular system was compromised.
+The [public validation workflow](.github/workflows/validation.yml) checks
+the same expectations on hosted macOS and Ubuntu runners separately from
+the fast unit suite. Consult the checks for the exact commit of interest.
+
+## Public raw filesystem images
+
+Install The Sleuth Kit separately. The local reference used 4.15.0. In
+the example below, replace the bin directory with the absolute directory
+containing `fls`, `mmls` and `icat`. The preparer has a separate disk
+selection so memory-only validation needs no disk engine or disk downloads.
+
+```bash
+export DFA_VALIDATION_DIR="$HOME/dfa-public-validation"
+export DFA_TSK_BIN_DIR=/absolute/path/to/tsk/bin
+npm run validate:prepare -- "$DFA_VALIDATION_DIR" --dataset disk
+npm test -- src/case/disk.test.ts
+```
+
+The [DFTT FAT test 6](https://dftt.sourceforge.net/test6/index.html)
+and [NTFS test 7](https://dftt.sourceforge.net/test7/index.html)
+supply public undelete exercises. The [disk tests](src/case/disk.test.ts)
+use read-only copies, check the original digests before and after, and
+compare four selected deleted entries to expected SHA-256 values. They
+also wrap the FAT fixture in a synthetic MBR at sector 2048 and verify
+the offset through extraction. The two real-engine tests are skipped
+without both environment variables.
+
+| Fixture | Selected file or stream ID | Expected SHA-256 of extracted bytes |
+|---|---|---|
+| FAT | `6` | `799f8870dbb8b31511e1cd8102a43c94bd8ba76b987d338d4ba05ee32269490f` |
+| NTFS | `31-128-3` | `799f8870dbb8b31511e1cd8102a43c94bd8ba76b987d338d4ba05ee32269490f` |
+| NTFS, alternate stream | `32-128-6` | `46ec753170adcc8fdbc4cf2d10ae042d5dbcf484c09146f0ba29ab621f246f0d` |
+| NTFS | `37-128-1` | `edf171b5da0fba963e0954c31aa691b4fde032b8fd1dea2dec9923bb1bbf567f` |
+
+The hashes are local regression values for those entries. Only evidence
+from the individual test exercise can establish what should be recoverable.
+An additional test builds a new 16 MiB synthetic ext4 file with
+`mke2fs` 1.47.2. With `DFA_TSK_BIN_DIR` set, supply `DFA_MKE2FS_BIN` as
+the absolute path to that program and rerun the disk tests. The test reads
+a nested directory, extracts a journal export, analyzes it through the Linux
+reader, checks the timeline and compares the derived digest to an independent
+copy. No filesystem is mounted.
+
+These tests do not establish complete undelete performance or correctness for other
+partition schemes, images, names or sector sizes. See the upstream
+[fls](https://www.sleuthkit.org/sleuthkit/man/fls.html) and
+[icat](https://www.sleuthkit.org/sleuthkit/man/icat.html) manuals for
+the underlying operations and [licenses](https://www.sleuthkit.org/sleuthkit/licenses.php)
+before redistributing any binaries.

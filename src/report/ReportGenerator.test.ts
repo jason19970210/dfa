@@ -1,5 +1,5 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync } from "node:fs";
+import { tempDir } from "../testing/tempDir.js";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CustodyLog } from "../custody/CustodyLog.js";
@@ -7,7 +7,7 @@ import { generateReportHtml } from "./ReportGenerator.js";
 import { CaseSchema, FindingsSchema } from "./schema.js";
 
 function seededLog(): CustodyLog {
-  const dir = mkdtempSync(join(tmpdir(), "dfa-report-"));
+  const dir = tempDir("dfa-report-");
   const log = new CustodyLog(join(dir, "custody.jsonl"));
   log.append({
     tool: "volatility3.info",
@@ -28,7 +28,37 @@ function seededLog(): CustodyLog {
 }
 
 describe("generateReportHtml", () => {
-  it("renders all sections with an intact chain banner", () => {
+  it("keeps distinct source paths and target families for byte-identical files", () => {
+    const log = seededLog();
+    for (const [image, target] of [
+      ["/copy/mem.img", "macos"],
+      ["/copy/mem.img", "linux"],
+      ["/copy/mem.img", "linux"],
+      ["/case-two/mem.img", "linux"],
+    ]) {
+      const detail = { image, target, plugin: "banners" };
+      log.append({
+        tool: `volatility3.${target}_info`,
+        args: detail,
+        detail,
+        output: [],
+        evidenceHash: "a".repeat(64),
+      });
+    }
+    const html = generateReportHtml({
+      custodyLog: log,
+      dfaVersion: "t",
+      case: { id: "C", examiner: "E" },
+      findings: [],
+    });
+    expect(html.match(/<tr id="source-\d+"/g)).toEqual([1, 3, 4, 6].map((n) => `<tr id="source-${n}"`));
+    expect(html.match(/href="#source-\d+"/g)).toEqual([1, 1, 3, 4, 4, 6].map((n) => `href="#source-${n}"`));
+    expect(html).toContain("/case-two/mem.img");
+    expect(html).toContain("macOS");
+    expect(html).toContain("Linux");
+  });
+
+  it("limits the verification claim to the journal links", () => {
     const html = generateReportHtml({
       custodyLog: seededLog(),
       dfaVersion: "0.1.0-test",
@@ -44,7 +74,7 @@ describe("generateReportHtml", () => {
       ],
     });
     for (const section of [
-      "Chain of custody intact",
+      "Journal links verified",
       "1. Case information",
       "2. Evidence inventory",
       "3. Chain of custody",
@@ -79,7 +109,7 @@ describe("generateReportHtml", () => {
       case: { id: "CASE-002", examiner: "J. Hsu" },
       findings: [],
     });
-    expect(html).toContain("CHAIN OF CUSTODY BROKEN");
+    expect(html).toContain("JOURNAL VERIFICATION FAILED");
   });
 
   it("escapes HTML in examiner-controlled fields", () => {
@@ -113,30 +143,43 @@ describe("generateReportHtml", () => {
     expect(html).not.toContain("<b>n</b>");
   });
 
-  it("escapes confidence values", () => {
-    const html = generateReportHtml({
-      custodyLog: seededLog(),
-      dfaVersion: "0.1.0-test",
-      case: { id: "CASE-005", examiner: "E" },
-      findings: [{ id: "F-1", observation: "o", confidence: '"><script>x</script>' as "high" }],
-    });
-    expect(html).not.toContain("<script>x");
+  it("rejects malformed confidence values", () => {
+    expect(() =>
+      generateReportHtml({
+        custodyLog: seededLog(),
+        dfaVersion: "0.1.0-test",
+        case: { id: "CASE-005", examiner: "E" },
+        findings: [
+          { id: "F-1", observation: "o", evidence: [1], limitation: "l", confidence: '"><script>x</script>' as "high" },
+        ],
+      }),
+    ).toThrow();
   });
 
   it("has a restrictive CSP", () => {
-    const html = generateReportHtml({ custodyLog: seededLog(), dfaVersion: "t", case: { id: "C", examiner: "E" }, findings: [] });
+    const html = generateReportHtml({
+      custodyLog: seededLog(),
+      dfaVersion: "t",
+      case: { id: "C", examiner: "E" },
+      findings: [],
+    });
     expect(html).toContain(
       `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">`,
     );
   });
 
   it("states evidence handling honestly", () => {
-    const html = generateReportHtml({ custodyLog: seededLog(), dfaVersion: "t", case: { id: "C", examiner: "E" }, findings: [] });
+    const html = generateReportHtml({
+      custodyLog: seededLog(),
+      dfaVersion: "t",
+      case: { id: "C", examiner: "E" },
+      findings: [],
+    });
     expect(html).not.toContain("No writes were made");
     expect(html).not.toMatch(/integrity is verified/i);
-    expect(html).toContain("records the SHA-256 of each image in every custody record");
-    expect(html).toContain("does not yet compare these hashes against an acquisition hash");
-    expect(html).toContain("no hardware write blocker is used");
+    expect(html).toContain("records the SHA-256 of each input file in every custody record");
+    expect(html).toContain("matching user-supplied digest");
+    expect(html).toContain("cannot verify hardware write protection");
     expect(html).toContain("Timestamps come from the analysis host clock");
     expect(html).toContain("Each successful analysis is recorded");
     expect(html).toContain("Failed runs are not recorded");
@@ -149,11 +192,63 @@ describe("report input schemas", () => {
   it("rejects bad findings", () => {
     expect(FindingsSchema.safeParse([{ id: "F", observation: "o", confidence: "certain" }]).success).toBe(false);
     expect(FindingsSchema.safeParse([{ id: "F", observation: "o", evidence: [0] }]).success).toBe(false);
-    expect(FindingsSchema.safeParse([{ id: "F", observation: "o", evidence: [2], confidence: "low" }]).success).toBe(true);
+    expect(
+      FindingsSchema.safeParse([{ id: "F", observation: "o", evidence: [2], limitation: "l", confidence: "low" }])
+        .success,
+    ).toBe(true);
   });
 
   it("requires case id and examiner", () => {
     expect(CaseSchema.safeParse({ id: "C" }).success).toBe(false);
     expect(CaseSchema.safeParse({ id: "C", examiner: "E" }).success).toBe(true);
+  });
+});
+
+describe("report evidence requirements", () => {
+  it("rejects a finding with no citation or limitation", () => {
+    for (const missing of [{}, { evidence: [] }, { evidence: [1] }, { evidence: [2], limitation: " " }]) {
+      expect(FindingsSchema.safeParse([{ id: "F", observation: "observation", ...missing }]).success).toBe(false);
+    }
+  });
+
+  it("refuses references to a missing record or a record without evidence", () => {
+    const log = seededLog();
+    log.append({ tool: "diagnostic", output: [], args: {} });
+    for (const seq of [3, 4]) {
+      expect(() =>
+        generateReportHtml({
+          custodyLog: log,
+          dfaVersion: "test",
+          case: { id: "C", examiner: "E" },
+          findings: [{ id: "F", observation: "o", evidence: [seq], limitation: "l" }],
+        }),
+      ).toThrow(/^report_citation_invalid/);
+    }
+  });
+
+  it("never renders findings on a broken chain", () => {
+    const log = seededLog();
+    writeFileSync(log.path, readFileSync(log.path, "utf8") + "{\n");
+    expect(() =>
+      generateReportHtml({
+        custodyLog: log,
+        dfaVersion: "test",
+        case: { id: "C", examiner: "E" },
+        findings: [{ id: "F", observation: "o", evidence: [1], limitation: "l" }],
+      }),
+    ).toThrow(/^custody_corrupt/);
+  });
+
+  it("does not present empty logs as verified evidence", () => {
+    const log = seededLog();
+    writeFileSync(log.path, "");
+    const html = generateReportHtml({
+      custodyLog: new CustodyLog(log.path),
+      dfaVersion: "test",
+      case: { id: "C", examiner: "E" },
+      findings: [],
+    });
+    expect(html).not.toContain("Chain of custody intact");
+    expect(html).toContain("No custody records");
   });
 });

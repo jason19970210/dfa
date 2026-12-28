@@ -1,5 +1,5 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { tempDir } from "../testing/tempDir.js";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { reportPathForName, writeReportExclusive } from "./writeReport.js";
@@ -9,7 +9,7 @@ describe("report output containment", () => {
   const saved = { ...process.env };
 
   beforeEach(() => {
-    home = mkdtempSync(join(tmpdir(), "dfa-home-"));
+    home = tempDir("dfa-home-");
     process.env.DFA_HOME = home;
     delete process.env.DFA_REPORT_DIR;
   });
@@ -31,7 +31,7 @@ describe("report output containment", () => {
   });
 
   it("refuses a report directory that is a symlink", () => {
-    const outside = mkdtempSync(join(tmpdir(), "dfa-outside-"));
+    const outside = tempDir("dfa-outside-");
     symlinkSync(outside, join(home, "reports"));
     expect(() => reportPathForName("case-01.html")).toThrow(/^report_dir_unsafe/);
     expect(readdirSync(outside)).toEqual([]);

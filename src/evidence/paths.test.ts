@@ -1,11 +1,11 @@
-import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { tempDir } from "../testing/tempDir.js";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { resolveEvidencePath } from "./paths.js";
 
 function layout() {
-  const base = realpathSync(mkdtempSync(join(tmpdir(), "dfa-paths-")));
+  const base = tempDir("dfa-paths-");
   const root = join(base, "evidence");
   const outside = join(base, "outside");
   mkdirSync(root);

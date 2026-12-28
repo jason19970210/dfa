@@ -1,5 +1,6 @@
-import { mkdtempSync, mkdirSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync, renameSync, utimesSync, existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { tempDir } from "../testing/tempDir.js";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { makeFakeVol, type FakeVol } from "../testing/fakeVol.js";
@@ -12,7 +13,7 @@ describe("Volatility3Client", () => {
 
   beforeEach(() => {
     vol = makeFakeVol();
-    home = mkdtempSync(join(tmpdir(), "dfa-home-"));
+    home = tempDir("dfa-home-");
     process.env.DFA_HOME = home;
     delete process.env.DFA_EVIDENCE_DIR;
     delete process.env.DFA_SYMBOL_DIRS;
@@ -54,7 +55,7 @@ describe("Volatility3Client", () => {
   });
 
   it("records the exact argv in the result", async () => {
-    const res = await new Volatility3Client(vol.bin).run("pslist", vol.image, { extraArgs: ["--pid", "4"] });
+    const res = await new Volatility3Client(vol.bin).run("malfind", vol.image, { pid: 4 });
     expect(res.volArgs).toEqual(vol.lastArgv());
   });
 
@@ -85,5 +86,57 @@ describe("Volatility3Client", () => {
     const res = await new Volatility3Client(vol.bin).checkAvailable();
     expect(res.ok).toBe(true);
     expect(res.version).toContain("Volatility 3 Framework");
+  });
+
+  it.each([
+    "[null]",
+    "[7]",
+    "[[]]",
+    '[{"__children":[null]}]',
+    '{"columns":[{}],"rows":[]}',
+    '{"columns":[{"name":"x"}],"rows":[[]]}',
+    '{"columns":[{"name":"x"},{"name":"x"}],"rows":[[1,2]]}',
+  ])("rejects malformed rows: %s", async (raw) => {
+    vol.setOutput(raw);
+    await expect(new Volatility3Client(vol.bin).run("pslist", vol.image)).rejects.toThrow(/^backend_malformed_output/);
+  });
+
+  it("preserves 64-bit addresses and hostile column names", async () => {
+    vol.setOutput('{"columns":[{"name":"__proto__"},{"name":"PID"}],"rows":[[18446744073709551595,42]]}');
+    const { rows } = await new Volatility3Client(vol.bin).run("pslist", vol.image);
+    expect(Object.hasOwn(rows[0], "__proto__")).toBe(true);
+    expect(rows[0]["__proto__"]).toBe("18446744073709551595");
+    expect(rows[0].PID).toBe(42);
+  });
+
+  it("invalidates cached hashes after same-size replacement with preserved mtime", async () => {
+    const client = new Volatility3Client(vol.bin);
+    writeFileSync(vol.image, "aaaa");
+    utimesSync(vol.image, 1000, 1000);
+    const first = await client.imageSha256(vol.image);
+    const replacement = join(vol.dir, "replacement");
+    writeFileSync(replacement, "bbbb");
+    utimesSync(replacement, 1000, 1000);
+    renameSync(replacement, vol.image);
+    const second = await client.imageSha256(vol.image);
+    expect(second).not.toBe(first);
+    expect(second).toBe(createHash("sha256").update("bbbb").digest("hex"));
+  });
+
+  it("rejects an image changed while the backend ran", async () => {
+    writeFileSync(
+      vol.bin,
+      `#!${process.execPath}\nrequire("node:fs").appendFileSync(${JSON.stringify(vol.image)}, "x");process.stdout.write("[]");`,
+    );
+    await expect(new Volatility3Client(vol.bin).run("pslist", vol.image)).rejects.toThrow(/^evidence_changed/);
+  });
+
+  it("stops before launching vol for a wrong acquisition hash", async () => {
+    await expect(
+      new Volatility3Client(vol.bin).run("pslist", vol.image, {
+        expectedSha256: "0".repeat(64),
+      }),
+    ).rejects.toThrow(/^evidence_hash_mismatch/);
+    expect(existsSync(join(vol.dir, "argv.json"))).toBe(false);
   });
 });

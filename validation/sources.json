@@ -1,0 +1,95 @@
+{
+  "6-undel-fat.zip": {
+    "dataset": "disk",
+    "url": "https://prdownloads.sourceforge.net/dftt/6-undel-fat.zip?download",
+    "bytes": 32001,
+    "sha256": "75886edee473a9e4a6e9bc2386ec9ba3f3fa926b9b29d57ff78204e3d33709e5",
+    "members": {
+      "6-undel-fat/6-fat-undel.dd": {
+        "path": "6-undel-fat.dd",
+        "sha256": "e6f1f3bc53d426ae6f81b2d7b75598bc95f7447853e38b8f9ca1d1b65f7b3512",
+        "bytes": 6160384
+      }
+    }
+  },
+  "7-undel-ntfs.zip": {
+    "dataset": "disk",
+    "url": "https://prdownloads.sourceforge.net/dftt/7-undel-ntfs.zip?download",
+    "bytes": 195983,
+    "sha256": "be2a85eb4e4e210d0c974254483d5ecacd4ea23f1e19f2110249ba306f72b5b7",
+    "members": {
+      "7-undel-ntfs/7-ntfs-undel.dd": {
+        "path": "7-undel-ntfs.dd",
+        "sha256": "4138cc42148e3381e3c66eb50090f4a30416ae8c20247c2b9bad27cf8c764d88",
+        "bytes": 6160384
+      }
+    }
+  },
+  "linux-sample-1.bin.gz": {
+    "dataset": "linux",
+    "url": "https://github.com/volatilityfoundation/volatility3-test-data/releases/download/v0.0.1/linux-sample-1.bin.gz",
+    "bytes": 143967523,
+    "sha256": "910f272e5eeecdbf229e648d7b136a6722a11a5000f3995647364339417dfddd",
+    "members": {
+      "linux-sample-1.bin": {
+        "path": "linux-sample-1.bin",
+        "sha256": "8ce57b7c7b423173ce970fe8f51e7016c04ef1b4a5f73d5c5f1001d5c18780bc",
+        "bytes": 536870912
+      }
+    }
+  },
+  "linux.zip": {
+    "dataset": "linux",
+    "url": "https://github.com/volatilityfoundation/volatility3-test-data/releases/download/v0.0.1/linux.zip",
+    "bytes": 2980184,
+    "sha256": "58bb7da2ed1e491ce922d04a59881d201e233b5605c9fd5a7f0c08ee528253c6",
+    "members": {
+      "linux/Centos_2.6.18-8.1.15.el5_2.6.18-8.1.15.el5_x64.json.xz": {
+        "path": "symbols/linux/Centos_2.6.18-8.1.15.el5_2.6.18-8.1.15.el5_x64.json.xz",
+        "sha256": "c42ef8e865ade04a8a3ec565475bd368c9c14346c73c1137de6dcb048aa8af8f",
+        "bytes": 194636
+      },
+      "linux/Debian_2.6.32-48squeeze6_2.6.32-5-amd64_x64.json.xz": {
+        "path": "symbols/linux/Debian_2.6.32-48squeeze6_2.6.32-5-amd64_x64.json.xz",
+        "sha256": "4787488997b5eb10f5a86ffaa6bb019566548fb5bf03ffcf19823d3a780b01a6",
+        "bytes": 684796
+      },
+      "linux/Debian_3.2.57-3+deb7u2_3.2.0-4-amd64_x64.json.xz": {
+        "path": "symbols/linux/Debian_3.2.57-3+deb7u2_3.2.0-4-amd64_x64.json.xz",
+        "sha256": "c145cf7760899485869ae8981d9498ef950be0cc248f973f7f8eeb5c53a63f61",
+        "bytes": 843440
+      },
+      "linux/Debian_4.9.30-2+deb9u2_4.9.0-3-amd64_x64.json.xz": {
+        "path": "symbols/linux/Debian_4.9.30-2+deb9u2_4.9.0-3-amd64_x64.json.xz",
+        "sha256": "1bf1d7140a166ce47151503fdd72c190ead2e7e646710f7e3ebe109b22d6fa61",
+        "bytes": 1255728
+      }
+    }
+  },
+  "symbols_win-10_19041-2025_03.zip": {
+    "dataset": "windows",
+    "url": "https://github.com/volatilityfoundation/volatility3-test-data/releases/download/v0.0.1/symbols_win-10_19041-2025_03.zip",
+    "bytes": 789065,
+    "sha256": "abd6500fba6a59c9a7c21f2c4b8a4d7edc2da417ec3161311a19a0e0beffd94e",
+    "members": {
+      "167FE94B5641C005AC3036212A01F8DC-1.json": {
+        "path": "symbols/167FE94B5641C005AC3036212A01F8DC-1.json",
+        "sha256": "17fcda47d3dc232b1ef4a56e255c737f57954191d54ec301acd348096b92c5ce",
+        "bytes": 6281125
+      }
+    }
+  },
+  "win-10_19041-2025_03.dmp.gz": {
+    "dataset": "windows",
+    "url": "https://github.com/volatilityfoundation/volatility3-test-data/releases/download/v0.0.1/win-10_19041-2025_03.dmp.gz",
+    "bytes": 693221397,
+    "sha256": "b377ecd13bf40c90f59a8c41ffc8bc81166462627a7800ec82a67a73520c7f9d",
+    "members": {
+      "win-10_19041-2025_03.dmp": {
+        "path": "win-10_19041-2025_03.dmp",
+        "sha256": "ef92b50aa2ba2f830e3f816eb55ed8d15b0658fdfff0ab7af8adb68f2c8da460",
+        "bytes": 2094154496
+      }
+    }
+  }
+}

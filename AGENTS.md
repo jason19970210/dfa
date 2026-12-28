@@ -7,8 +7,8 @@ Instructions for coding agents and human contributors.
 DFA aims to be a digital forensics and incident response toolkit that an
 agent can drive: evidence is registered, engines are run against it under
 tight limits, every run is recorded, and findings cite the runs that support
-them. Memory forensics with Volatility 3 is the first domain and the only one
-that exists today. [ROADMAP.md](ROADMAP.md) lists what comes next.
+them. Supported workflows include acquired file analysis, Volatility 3
+memory analysis, raw disk examination and local case review. [ROADMAP.md](ROADMAP.md) lists what comes next.
 
 ## Rules that do not bend
 

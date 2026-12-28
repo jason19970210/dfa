@@ -1,77 +1,96 @@
 #!/usr/bin/env node
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { parseArgs } from "node:util";
+import { ArtifactClient } from "./artifacts/ArtifactClient.js";
+import { targetCatalog, TARGET_IDS, type Target } from "./targets.js";
+import { checkEngines } from "./doctor.js";
 import { custodyPath } from "./config.js";
 import { Volatility3Client } from "./volatility3/Volatility3Client.js";
 import { runStdioServer, DFA_VERSION } from "./server/index.js";
 
-async function doctor(): Promise<void> {
+async function doctor(target?: Target): Promise<void> {
   const vol = new Volatility3Client();
-  const res = await vol.checkAvailable();
+  const artifacts = new ArtifactClient();
+  const status = await checkEngines(vol, artifacts, target);
   console.log(
     JSON.stringify(
       {
         dfa: DFA_VERSION,
         node: process.version,
-        volBin: vol.volBin,
-        volatility3: res,
+        volBin: status.volatility3 ? vol.volBin : undefined,
+        pythonBin: artifacts.bin,
+        ...status,
         custodyLog: custodyPath(),
       },
       null,
       2,
     ),
   );
-  if (!res.ok) process.exitCode = 1;
+  if (!status.ok) process.exitCode = 1;
 }
 
 async function reportCmd(rawArgs: string[]): Promise<void> {
   const { CustodyLog } = await import("./custody/CustodyLog.js");
-  const { generateReportHtml } = await import("./report/ReportGenerator.js");
-  const { DFA_VERSION } = await import("./server/index.js");
-
-  const flag = (name: string): string | undefined => {
-    const i = rawArgs.indexOf(name);
-    return i >= 0 && i + 1 < rawArgs.length ? rawArgs[i + 1] : undefined;
-  };
-  const logPath = flag("--custody") ?? custodyPath();
-  const log = new CustodyLog(logPath);
-
-  if (rawArgs.includes("--verify")) {
-    const res = log.verify();
-    console.log(JSON.stringify({ custody: logPath, records: log.readAll().length, ...res }, null, 2));
-    if (!res.ok) process.exitCode = 1;
-    return;
-  }
-
-  const out = flag("--out");
-  if (!out) {
-    console.error("Usage: dfa-agents report --out <report.html> [--custody <log>] [--case '<json>'] [--findings '<json>']");
-    console.error("   or: dfa-agents report --verify [--custody <log>]");
-    process.exitCode = 2;
-    return;
-  }
-  const caseJson = flag("--case");
-  const findingsJson = flag("--findings");
-  const { CaseSchema, FindingsSchema } = await import("./report/schema.js");
-  const caseParsed = CaseSchema.safeParse(caseJson ? JSON.parse(caseJson) : { id: "UNFILED", examiner: "UNSET" });
-  const findingsParsed = FindingsSchema.safeParse(findingsJson ? JSON.parse(findingsJson) : []);
-  if (!caseParsed.success || !findingsParsed.success) {
-    console.error(`Invalid --case or --findings: ${(caseParsed.error ?? findingsParsed.error)?.message}`);
-    process.exitCode = 2;
-    return;
-  }
-  const c = caseParsed.data;
-  const findings = findingsParsed.data;
+  const { renderReport } = await import("./report/ReportGenerator.js");
   const { writeReportExclusive } = await import("./report/writeReport.js");
-  const html = generateReportHtml({ custodyLog: log, dfaVersion: DFA_VERSION, case: c, findings });
-  writeReportExclusive(out, html);
-  const res = log.verify();
-  console.log(JSON.stringify({ report: out, records: log.readAll().length, chainOk: res.ok }, null, 2));
+  const { CaseSchema, FindingsSchema } = await import("./report/schema.js");
+  const usage = [
+    "Usage: dfa-agents report --out <report.html> [--custody <log>] [--case '<json>'] [--findings '<json>']",
+    "   or: dfa-agents report --verify [--custody <log>] [--expected-tip <sha256>]",
+  ].join("\n");
+  const { values } = parseArgs({
+    args: rawArgs,
+    options: {
+      custody: { type: "string" },
+      verify: { type: "boolean" },
+      "expected-tip": { type: "string" },
+      out: { type: "string" },
+      case: { type: "string" },
+      findings: { type: "string" },
+    },
+  });
+  const logPath = values.custody ?? custodyPath();
+  const log = new CustodyLog(logPath);
+  const expectedTip = values["expected-tip"];
+  if (
+    values.verify &&
+    !values.out &&
+    values.case === undefined &&
+    values.findings === undefined &&
+    (expectedTip === undefined || /^[0-9a-f]{64}$/.test(expectedTip))
+  ) {
+    const verification = log.verificationSummary(expectedTip);
+    console.log(JSON.stringify({ custody: logPath, ...verification }, null, 2));
+    if (!verification.ok) process.exitCode = 1;
+    return;
+  }
+  if (!values.out || values.verify || expectedTip !== undefined) {
+    console.error(usage);
+    process.exitCode = 2;
+    return;
+  }
+  const reportCase = CaseSchema.parse(JSON.parse(values.case ?? '{"id":"UNFILED","examiner":"UNSET"}'));
+  const findings = FindingsSchema.parse(JSON.parse(values.findings ?? "[]"));
+  const { html, custodyRecords, ...metadata } = renderReport({
+    custodyLog: log,
+    dfaVersion: DFA_VERSION,
+    case: reportCase,
+    findings,
+  });
+  mkdirSync(dirname(values.out), { recursive: true, mode: 0o700 });
+  writeReportExclusive(values.out, html, logPath);
+  console.log(JSON.stringify({ report: values.out, records: custodyRecords, ...metadata }, null, 2));
+  if (metadata.chainOk === false) process.exitCode = 1;
 }
 
 const USAGE = `Usage: dfa-agents [command]
 
 Commands:
   serve     Run the MCP server on stdio (default)
-  doctor    Check that Volatility 3 is available
+  targets   List evidence targets and tools, optionally filtered by platform
+  doctor    Check offline engines, optionally filtered by platform
+  case      Run an offline case action (see "dfa-agents case --help")
   report    Write an HTML report from the custody log, or verify the log
             (run "dfa-agents report" for its options)
 
@@ -89,9 +108,21 @@ async function main(): Promise<void> {
     console.log(DFA_VERSION);
     return;
   }
-  if (cmd === "doctor") {
-    await doctor();
+  if (cmd === "targets" || cmd === "doctor") {
+    const filter = process.argv[3]?.toLowerCase();
+    const target = TARGET_IDS.find((id) => id === filter);
+    if ((filter !== undefined && !target) || process.argv.length > 4) {
+      console.error(`Usage: dfa-agents ${cmd} [${TARGET_IDS.join("|")}]`);
+      process.exitCode = 2;
+      return;
+    }
+    if (cmd === "doctor") await doctor(target);
+    else console.log(JSON.stringify(targetCatalog(target), null, 2));
     return;
+  }
+  if (cmd === "case") {
+    const { caseCommand } = await import("./case/cli.js");
+    return caseCommand(process.argv.slice(3));
   }
   if (cmd === "report") {
     await reportCmd(process.argv.slice(3));
