@@ -36,6 +36,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A new custody log is created with mode 0600. Existing logs keep their mode.
 - Existing path-based calls keep their own journal and session pages.
   The report limits verification statements to checked journal links.
+- `dfa_report_generate` accepts the original filename-only `name` or
+  `output` in the configured report directory. Supply exactly one.
+  Each finding now requires supporting custody references and a limitation.
 - Input hashes are checked before analysis. File identity is checked
   across processing. Large integer output is preserved as decimal text.
 - The plugin-existence test is reported as skipped, not passed, when no

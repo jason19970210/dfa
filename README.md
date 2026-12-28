@@ -278,10 +278,16 @@ supports this observation in the current case.
 }
 ```
 
-MCP accepts a simple `.html` filename or an absolute path directly in the
-configured reports directory. **Migration** — set `DFA_REPORT_DIR` if you
-previously wrote to an arbitrary absolute path. The CLI can select a new
-path elsewhere. Both refuse to overwrite files or follow target symlinks.
+Supply exactly one destination. Existing MCP callers can keep using
+`"name": "triage.html"` for a plain filename. The `output` field accepts
+a plain `.html` filename or an absolute path directly in `DFA_REPORT_DIR`.
+The CLI can select a new path elsewhere. Both refuse to overwrite files
+or follow target symlinks.
+
+When migrating older reports, check each finding before submission.
+Each one now needs at least one supporting custody sequence number and
+a nonempty limitation. If there are no findings yet, pass `"findings": []`.
+Omit the report-level `limitations` field to use the defaults.
 
 ```bash
 node dist/main.js report --verify

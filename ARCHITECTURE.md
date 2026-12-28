@@ -171,6 +171,8 @@ as guidance for the client. Never execute evidence-derived text.
   scripts from the evidence or server are required. Printable findings
   include source rows. CSV escapes fields and guards formula prefixes.
 - The separate legacy HTML report uses the shared journal and verified
-  sequence numbers. The MCP writer refuses overwrites and symlinked
+  sequence numbers. MCP accepts exactly one destination, a plain `name`
+  or an `output` within the report directory. Both use the same citation
+  checks and exclusive writer. The writer refuses overwrites and symlinked
   destinations. See [case operations](docs/cases.md) and
   [validation](VALIDATION.md) for the tested limits.

@@ -1,4 +1,5 @@
 import { createRequire } from "node:module";
+import { isAbsolute } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
@@ -194,7 +195,7 @@ export function createServer(): McpServer {
     "dfa_report_generate",
     {
       description:
-        "Generate a self-contained HTML forensic report from the custody log: case info, evidence inventory, chain-of-custody timeline, methodology, findings, limitations. Writes one new file under the dfa report directory; never overwrites.",
+        "Generate a self-contained HTML report from the custody log, evidence inventory and cited findings. Supply exactly one of output or name. Creates a new file in the report directory and refuses overwrites.",
       inputSchema: z.strictObject({
         caseId: CaseSchema.shape.id,
         examiner: CaseSchema.shape.examiner,
@@ -202,12 +203,18 @@ export function createServer(): McpServer {
         notes: CaseSchema.shape.notes,
         findings: FindingsSchema.describe("Each finding must cite verified custody records and state a limitation."),
         limitations: z.array(z.string().trim().min(1)).min(1).optional(),
-        output: z.string().describe("New .html filename or absolute path directly under DFA_REPORT_DIR."),
+        output: z.string().optional().describe("New .html filename or absolute path directly under DFA_REPORT_DIR."),
+        name: z.string().optional().describe("Original filename-only option. Use a plain .html filename without output."),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
     async (args) => {
       try {
+        const destination = args.output ?? args.name;
+        if (destination === undefined || (args.name !== undefined && args.output !== undefined))
+          throw new Error("report_name_invalid: supply exactly one of output or name");
+        if (args.name !== undefined && isAbsolute(args.name))
+          throw new Error("report_name_invalid: name accepts a filename only");
         const { renderReport } = await import("../report/ReportGenerator.js");
         const { reportPathForName, writeReportExclusive } = await import("../report/writeReport.js");
         const { html, ...metadata } = renderReport({
@@ -217,7 +224,7 @@ export function createServer(): McpServer {
           findings: args.findings,
           limitations: args.limitations,
         });
-        const report = reportPathForName(args.output);
+        const report = reportPathForName(destination);
         writeReportExclusive(report, html, custody.path);
         return okResult({ report, ...metadata }, "custody");
       } catch (err) {

@@ -129,19 +129,34 @@ describe("MCP server contract", () => {
 
   it("writes reports only under the report directory and never overwrites", async () => {
     const client = await connect();
-    const args = { caseId: "C-1", examiner: "Examiner", findings: [], output: "case.html" };
-    const res = await client.callTool({ name: "dfa_report_generate", arguments: args });
-    expect(res.isError).toBeFalsy();
-    const report = (res.structuredContent as { report: string }).report;
-    expect(report).toBe(join(home, "reports", "case.html"));
-    expect(readFileSync(report, "utf8")).toContain("DFA Forensic Report");
-    const again = await client.callTool({ name: "dfa_report_generate", arguments: args });
-    expect((again.structuredContent as { error: { code: string } }).error.code).toBe("report_exists");
-    const escape = await client.callTool({
-      name: "dfa_report_generate",
-      arguments: { ...args, output: "../custody.jsonl" },
-    });
-    expect((escape.structuredContent as { error: { code: string } }).error.code).toBe("report_name_invalid");
+    const generate = (destination: { name?: string; output?: string }) =>
+      client.callTool({
+        name: "dfa_report_generate",
+        arguments: { caseId: "C-1", examiner: "Examiner", findings: [], ...destination },
+      });
+    const spec = (await client.listTools()).tools.find((t) => t.name === "dfa_report_generate")!;
+    expect(spec.inputSchema.properties).toMatchObject({ name: { type: "string" }, output: { type: "string" } });
+    for (const key of ["name", "output"]) {
+      expect(spec.inputSchema.required).not.toContain(key);
+      const file = key + ".html";
+      const report = join(home, "reports", file);
+      const res = await generate({ [key]: file });
+      expect(res.isError).toBeFalsy();
+      expect(res.structuredContent).toMatchObject({ report });
+      expect(readFileSync(report, "utf8")).toContain("DFA Forensic Report");
+      const again = await generate({ [key === "name" ? "output" : "name"]: file });
+      expect(again.structuredContent).toMatchObject({ error: { code: "report_exists" } });
+      const escape = await generate({ [key]: "../custody.jsonl" });
+      expect(escape.structuredContent).toMatchObject({ error: { code: "report_name_invalid" } });
+    }
+    const absolute = join(home, "reports", "ambiguous.html");
+    for (const args of [{}, { name: absolute }, { name: "ambiguous.html", output: "second.html" }]) {
+      const res = await generate(args);
+      expect(res.isError).toBe(true);
+      expect(res.structuredContent).toMatchObject({ error: { code: "report_name_invalid" } });
+    }
+    expect(existsSync(absolute)).toBe(false);
+    expect(existsSync(join(home, "reports", "second.html"))).toBe(false);
   });
 
   it("marks custody verify output untrusted", async () => {
