@@ -25,6 +25,8 @@ beforeEach(async () => {
   vi.stubEnv("DFA_HOME", home);
   vi.stubEnv("DFA_EVIDENCE_DIR", root);
   vi.stubEnv("DFA_TSK_BIN_DIR", join(home, "absent"));
+  // The disk availability check must not start the host's memory engine.
+  vi.stubEnv("DFA_VOL_BIN", join(home, "absent-vol"));
   const [a, b] = InMemoryTransport.createLinkedPair();
   await createServer().connect(b);
   client = new Client({ name: "disk-test", version: "1" });
@@ -43,7 +45,11 @@ it("isolates the optional disk engine", async () => {
   writeFileSync(path, "stand-in");
   const evidenceId = await register(path);
   await call("dfa_disk_list_directory", { caseId, evidenceId, filesystem: "fat" }, "engine_unavailable");
-  expect((await call("dfa_doctor")).sleuthKit.ok).toBe(false);
+  expect(await call("dfa_doctor")).toMatchObject({
+    sleuthKit: { ok: false },
+    volatility3: { ok: false },
+    artifactReader: { ok: true },
+  });
   expect((await call("dfa_case_show", { caseId })).runs[0]).toMatchObject({
     status: "failed",
     errorCode: "engine_unavailable",
