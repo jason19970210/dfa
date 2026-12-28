@@ -26,7 +26,8 @@ let prlimitAvailable: boolean | undefined;
 function hasPrlimit(): boolean {
   if (prlimitAvailable === undefined) {
     prlimitAvailable =
-      process.platform === "linux" && spawnSync("prlimit", ["--version"], { stdio: "ignore", timeout: 5000 }).status === 0;
+      process.platform === "linux" &&
+      spawnSync("prlimit", ["--version"], { stdio: "ignore", timeout: 5000 }).status === 0;
   }
   return prlimitAvailable;
 }
@@ -36,12 +37,26 @@ function hasPrlimit(): boolean {
  * escalates SIGTERM -> SIGKILL, and abort support. Rejects with an Error
  * whose message starts with the dfa error code.
  */
-export function runCommand(bin: string, args: string[], opts: RunOptions): Promise<RunResult> {
+export async function runCommand(bin: string, args: string[], opts: RunOptions): Promise<RunResult> {
+  const { stdout, ...result } = await runBinary(bin, args, opts);
+  try {
+    return { ...result, stdout: new TextDecoder("utf-8", { fatal: true }).decode(stdout) };
+  } catch {
+    throw new Error("backend_malformed_output: invalid UTF-8 on stdout");
+  }
+}
+
+/** Preserve the exact bytes of an extracted file, including NUL and non-UTF-8 data. */
+export function runBinary(
+  bin: string,
+  args: string[],
+  opts: RunOptions,
+): Promise<Omit<RunResult, "stdout"> & { stdout: Buffer }> {
   const graceMs = opts.graceMs ?? 5000;
   const maxStdout = opts.maxStdoutBytes ?? 256 * 1024 * 1024;
   const maxStderr = opts.maxStderrBytes ?? 64 * 1024;
 
-  // ponytail: memory cap only where prlimit exists (Linux); macOS runs uncapped.
+  // The optional child memory cap requires prlimit on Linux.
   const [cmd, argv] =
     opts.memoryLimitBytes && hasPrlimit()
       ? ["prlimit", [`--as=${opts.memoryLimitBytes}`, "--", bin, ...args]]
@@ -67,7 +82,8 @@ export function runCommand(bin: string, args: string[], opts: RunOptions): Promi
 
     const killGroup = (sig: NodeJS.Signals) => {
       try {
-        if (child.pid) process.kill(-child.pid, sig);
+        if (process.platform === "win32") child.kill(sig);
+        else if (child.pid) process.kill(-child.pid, sig);
       } catch {
         // ESRCH: the group is already gone.
       }
@@ -80,10 +96,15 @@ export function runCommand(bin: string, args: string[], opts: RunOptions): Promi
       killTimer = setTimeout(() => killGroup("SIGKILL"), graceMs);
     };
 
-    const timer = setTimeout(() => stop(new Error(`backend_timeout: ${bin} exceeded ${opts.timeoutMs} ms`)), opts.timeoutMs);
+    const timer = setTimeout(
+      () => stop(new Error(`backend_timeout: ${bin} exceeded ${opts.timeoutMs} ms`)),
+      opts.timeoutMs,
+    );
     const onAbort = () => stop(new Error(`backend_aborted: ${bin} was cancelled`));
     opts.signal?.addEventListener("abort", onAbort, { once: true });
 
+    child.stdout.on("error", () => stop(new Error("backend_failed: stdout read failed")));
+    child.stderr.on("error", () => stop(new Error("backend_failed: stderr read failed")));
     child.stdout.on("data", (chunk: Buffer) => {
       outBytes += chunk.length;
       if (outBytes > maxStdout) {
@@ -111,7 +132,7 @@ export function runCommand(bin: string, args: string[], opts: RunOptions): Promi
       } else if (exitCode !== 0) {
         reject(new Error(`backend_failed: ${bin} exited with exit code ${exitCode ?? exitSignal}\nSTDERR: ${stderr}`));
       } else {
-        resolve({ stdout: Buffer.concat(out).toString("utf8"), stderr, exitCode: 0 });
+        resolve({ stdout: Buffer.concat(out), stderr, exitCode: 0 });
       }
     };
 
@@ -120,9 +141,10 @@ export function runCommand(bin: string, args: string[], opts: RunOptions): Promi
       exitSignal = sig;
       // Leftover descendants are never wanted; kill them so they release the pipes.
       killGroup("SIGKILL");
-      // ponytail: a descendant that left the group (setsid) can still hold the
-      // pipes; stop waiting for EOF after 1 s and settle with what was read.
+      // A descendant that left the process group may keep pipes open.
+      // Never interpret a partial stdout stream as a successful result.
       drainTimer = setTimeout(() => {
+        failure ??= new Error("backend_failed: output pipes remained open after process exit");
         child.stdout.destroy();
         child.stderr.destroy();
         settle();

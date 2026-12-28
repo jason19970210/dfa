@@ -1,9 +1,9 @@
 # Roadmap
 
-DFA is at v0.1.0. It is meant to become a digital forensics and incident
-response toolkit that an agent can drive. Memory forensics with Volatility 3
-is the first domain and the only one that exists today; the README describes
-what works now, this file describes what is planned. Nothing here has a date.
+DFA is a digital forensics and incident response toolkit for offline evidence.
+See the [README](README.md) for current behavior and [validation](VALIDATION.md)
+for measured coverage. The following milestones describe work still needed
+for broader use.
 
 The work is tracked in
 [issue #13](https://github.com/jason19970210/dfa/issues/13).
@@ -22,13 +22,18 @@ The work is tracked in
 
 ## Done
 
-- Documentation that states only what the code does, a quick start that ends
-  in a real result on a public image, known limitations in the README, and
-  continuous integration on Linux and macOS.
+- A five-platform catalog and a repeatable offline training case.
+- Local workflows for evidence registration, retained results, hash matching,
+  cross-source timelines, typed joins, labels, cited findings and portable review.
+- A bounded raw disk adapter and selected FAT, NTFS and synthetic ext4 tests.
+- Direct-engine comparisons for public Linux and Windows memory samples.
+
+These are initial implementations. See [the comparison](docs/comparison.md)
+for their scope. They do not close the full milestones below.
 
 ## Foundation
 
-In order. Each item is one issue and one pull request.
+Track the outstanding acceptance criteria in their original issues.
 
 1. **Validation on public memory images** (#3). DFA's tools run against the
    Volatility Foundation's public Linux and Windows 10 images on Linux and
@@ -40,7 +45,7 @@ In order. Each item is one issue and one pull request.
    timestamps, so that a new domain is an adapter and not a rework.
 3. **Cases and evidence registration** (#5). Evidence is registered in a
    case and hashed before anything is analysed; tools take an evidence ID;
-   tool names stop naming the engine and the operating system.
+   engine-neutral naming and migration of older tool contracts remain open.
 4. **Durable run records** (#6). Every run, including failed, cancelled and
    interrupted ones, is recorded; one writer per case; crashes are detected.
 5. **Retained results** (#7). Outputs are kept, so paging and filtering read
@@ -53,14 +58,14 @@ In order. Each item is one issue and one pull request.
    foundation is not memory-specific before anything is published.
 8. **Windows symbol provisioning** (#10). One explicit command that fetches
    and records the symbols an image needs; analysis itself stays offline.
-9. **Experimental prerelease on npm** (#12), after moving to zod 4 (#11).
-   Tool names, inputs and stored formats may still change at that point.
+9. **Experimental prerelease on npm** (#12). The checkout uses Zod 4.
+   Review the remaining migration and release criteria before publishing.
 
-## Domains after the foundation
+## Domain expansion after the foundation
 
-One at a time, in this order. The engine named is the starting assumption;
-the first issue of each domain confirms it together with its licence and its
-public test data.
+Extend the existing bounded adapters and evaluate other engines in the
+order below. Validate each engine, license and public fixture set before
+claiming additional support.
 
 1. **Disk and filesystem** with The Sleuth Kit: partitions, filesystem
    details, directory listing, file metadata, file extraction.

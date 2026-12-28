@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 
-/** dfa's own writable home. Everything dfa writes lives under it. */
+/** Default base directory for the case log, reports and engine cache. */
 export function dfaHome(): string {
   return process.env.DFA_HOME ?? join(homedir(), ".dfa");
 }

@@ -1,34 +1,7 @@
-import { CustodyLog, type CustodyRecord } from "../custody/CustodyLog.js";
-
-/**
- * Forensic report generator.
- *
- * Renders a self-contained HTML report (no external resources — nothing to
- * leak, nothing that can rot) from the custody audit log plus examiner input.
- * Print to PDF from the browser for a fixed copy.
- *
- * Admissibility note: this report *supports* evidentiary value by documenting
- * chain of custody, integrity, methodology and limitations. It does not by
- * itself make evidence admissible — that is for the court, on the foundation
- * laid by the human examiner named in the report.
- */
-
-export interface ReportCase {
-  id: string;
-  examiner: string;
-  subject?: string;
-  opened?: string;
-  notes?: string;
-}
-
-export interface ReportFinding {
-  id: string;
-  observation: string;
-  /** Custody sequence numbers supporting this finding. */
-  evidence?: number[];
-  limitation?: string;
-  confidence?: "high" | "medium" | "low";
-}
+import { platforms, type Target } from "../targets.js";
+import { assertIntact, CustodyLog, type CustodyRecord } from "../custody/CustodyLog.js";
+import { CaseSchema, FindingsSchema, type ReportCase, type ReportFinding } from "./schema.js";
+export type { ReportCase, ReportFinding } from "./schema.js";
 
 export interface GenerateReportOptions {
   custodyLog: CustodyLog;
@@ -41,11 +14,11 @@ export interface GenerateReportOptions {
 
 export function defaultLimitations(): string[] {
   return [
-    "All findings describe the system state at evidence-acquisition time unless corroborated by additional sources.",
-    "Memory analysis cannot observe events before acquisition or after it; short-lived processes and connections may be missed.",
-    "A negative result (e.g. no injection found) reflects the tools run and their coverage, not proof of cleanliness.",
-    "Encrypted network payloads are visible as connections, not content.",
-    "Tool output shown inline in agent sessions may be truncated; completeness claims rest on the full outputs hashed in custody.",
+    "Each source reflects its own capture time and scope. A backup or export can omit activity and older versions.",
+    "A snapshot may contain traces of earlier activity and miss short-lived processes or connections.",
+    "A negative result is limited by the tools used and their coverage.",
+    "Socket metadata alone cannot establish the contents of encrypted traffic.",
+    "Inline results may be partial. A hash alone cannot establish which rows were reviewed.",
   ];
 }
 
@@ -67,33 +40,48 @@ interface EvidenceItem {
   firstSeq: number;
   firstTs: string;
   tool: string;
-  image?: string;
-  plugin?: string;
+  path?: string;
+  operation?: string;
+  target?: string;
 }
 
-function buildEvidenceInventory(records: CustodyRecord[]): EvidenceItem[] {
-  const byHash = new Map<string, EvidenceItem>();
+function buildEvidenceInventory(records: CustodyRecord[]) {
+  const sources = new Map<string, EvidenceItem>();
+  const firstBySeq = new Map<number, number>();
   for (const r of records) {
     if (!r.evidenceHash) continue;
-    if (!byHash.has(r.evidenceHash)) {
-      const detail = (r.detail ?? {}) as { image?: string; plugin?: string };
-      byHash.set(r.evidenceHash, {
+    const detail = (r.detail ?? {}) as Record<string, unknown>;
+    // Historical memory records use image/plugin and predate target metadata.
+    const path = detail.path ?? detail.image;
+    const operation = detail.parser ?? detail.plugin;
+    const target =
+      typeof detail.target === "string" && Object.hasOwn(platforms, detail.target)
+        ? platforms[detail.target as Target].label
+        : undefined;
+    // Different acquisitions can have byte-identical files. Preserve each
+    // source path and the tool family selected for that analysis.
+    const key = JSON.stringify([r.evidenceHash, typeof path === "string" ? path : undefined, target]);
+    const first = sources.get(key);
+    firstBySeq.set(r.seq, first?.firstSeq ?? r.seq);
+    if (!first) {
+      sources.set(key, {
         evidenceHash: r.evidenceHash,
         firstSeq: r.seq,
         firstTs: r.ts,
         tool: r.tool,
-        image: detail.image,
-        plugin: detail.plugin,
+        path: typeof path === "string" ? path : undefined,
+        operation: typeof operation === "string" ? operation : undefined,
+        target,
       });
     }
   }
-  return [...byHash.values()].sort((a, b) => a.firstSeq - b.firstSeq);
+  return { inventory: [...sources.values()], firstBySeq };
 }
 
 const CSS = `
 :root { --ink: #1a1a1a; --muted: #5c5c5c; --line: #d8d8d8; --ok: #0f6b2f; --bad: #a31212; --bg: #ffffff; --wash: #f6f6f4; }
 * { box-sizing: border-box; }
-body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: var(--ink); background: var(--bg); margin: 0; padding: 0 0 4rem; line-height: 1.55; }
+body { overflow-wrap: anywhere; font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: var(--ink); background: var(--bg); margin: 0; padding: 0 0 4rem; line-height: 1.55; }
 .wrap { max-width: 960px; margin: 0 auto; padding: 2rem 1.5rem; }
 header.report-head { border-bottom: 3px solid var(--ink); padding-bottom: 1rem; margin-bottom: 1.5rem; }
 header.report-head h1 { margin: 0 0 .25rem; font-size: 1.7rem; }
@@ -124,50 +112,67 @@ ul.tight li { margin-bottom: .35rem; }
 `;
 
 export function generateReportHtml(opts: GenerateReportOptions): string {
-  const records = opts.custodyLog.readAll();
-  const verification = opts.custodyLog.verify();
-  const generatedAt = opts.generatedAt ?? new Date().toISOString();
-  const inventory = buildEvidenceInventory(records);
-  const tools = [...new Set(records.map((r) => r.tool))].sort();
-  const tipHash = records.length > 0 ? records[records.length - 1].hash : "—";
-  const limitations = opts.limitations ?? defaultLimitations();
-  const c = opts.case;
+  return renderReport(opts).html;
+}
 
-  const banner = verification.ok
-    ? `<div class="banner ok"><h2>✓ Chain of custody intact</h2>
+/** Keep the banner, timeline, citations and returned metadata on one snapshot. */
+export function renderReport(opts: GenerateReportOptions) {
+  const snapshot = opts.custodyLog.snapshot();
+  const { records, verification, tipHash } = snapshot;
+  const findings = FindingsSchema.parse(opts.findings);
+  if (findings.length) assertIntact(snapshot);
+  for (const finding of findings) {
+    for (const seq of finding.evidence) {
+      if (!records[seq - 1]?.evidenceHash) {
+        throw new Error(`report_citation_invalid: no evidence-bearing analysis at custody seq ${seq}`);
+      }
+    }
+  }
+  const generatedAt = opts.generatedAt ?? new Date().toISOString();
+  const { inventory, firstBySeq } = buildEvidenceInventory(records);
+  const tools = [...new Set(records.map((r) => r.tool))].sort();
+  const limitations = opts.limitations ?? defaultLimitations();
+  const c = CaseSchema.parse(opts.case);
+
+  const banner =
+    verification.ok && !records.length
+      ? `<div class="banner"><h2>No custody records</h2><p>There is no analysis to verify.</p></div>`
+      : verification.ok
+        ? `<div class="banner ok"><h2>✓ Journal links verified</h2>
        <dl>
          <dt>Records verified</dt><dd>${records.length}</dd>
          <dt>Chain tip hash</dt><dd>${esc(tipHash)}</dd>
          <dt>Verified at</dt><dd>${esc(generatedAt)}</dd>
        </dl>
-       <p style="font-size:.85rem;color:var(--muted)">Every record's hash chains to the previous one. Re-verify any time with
+       <p style="font-size:.85rem;color:var(--muted)">Store the tip separately to check for truncation or replacement. Verify with
        <span class="mono">dfa_custody_verify</span> or <span class="mono">dfa-agents report --verify</span>.</p></div>`
-    : `<div class="banner bad"><h2>✗ CHAIN OF CUSTODY BROKEN</h2>
+        : `<div class="banner bad"><h2>✗ JOURNAL VERIFICATION FAILED</h2>
        <p>First broken record: seq ${esc(verification.brokenAt ?? "?")} (${esc(verification.reason ?? "unknown reason")}).
-       Do not rely on this report until the break is investigated.</p></div>`;
+       Only the verified prefix is shown. Investigate the break before relying on this report.</p></div>`;
 
   const evidenceRows =
     inventory.length > 0
       ? inventory
           .map(
-            (e) => `<tr>
-          <td class="mono">${esc(short(e.evidenceHash, 20))}</td>
-          <td>${esc(e.image ?? "—")}</td>
-          <td>${esc(e.plugin ?? e.tool)}</td>
+            (e) => `<tr id="source-${e.firstSeq}">
+          <td class="mono">${esc(e.evidenceHash)}</td>
+          <td>${esc(e.target ?? "—")}</td>
+          <td>${esc(e.path ?? "—")}</td>
+          <td>${esc(e.operation ?? e.tool)}</td>
           <td class="mono">${esc(e.firstTs)}</td>
           <td>${esc(e.firstSeq)}</td>
         </tr>`,
           )
           .join("\n")
-      : `<tr><td colspan="5" style="color:var(--muted)">No evidence-bearing tool calls recorded.</td></tr>`;
+      : `<tr><td colspan="6" style="color:var(--muted)">No evidence-bearing tool calls recorded.</td></tr>`;
 
   const custodyRows = records
     .map(
-      (r) => `<tr>
+      (r) => `<tr id="seq-${r.seq}">
         <td>${esc(r.seq)}</td>
         <td class="mono">${esc(r.ts)}</td>
         <td>${esc(r.tool)}</td>
-        <td class="mono">${esc(short(r.evidenceHash))}</td>
+        <td class="mono">${r.evidenceHash ? `<a href="#source-${firstBySeq.get(r.seq)}">${esc(short(r.evidenceHash))}</a>` : "—"}</td>
         <td class="mono">${esc(short(r.outputHash))}</td>
         <td>${esc(r.note ?? "")}</td>
       </tr>`,
@@ -175,8 +180,8 @@ export function generateReportHtml(opts: GenerateReportOptions): string {
     .join("\n");
 
   const findingBlocks =
-    opts.findings.length > 0
-      ? opts.findings
+    findings.length > 0
+      ? findings
           .map(
             (f) => `<div class="finding">
           <h3>${esc(f.id)}: ${esc(f.observation.slice(0, 90))}${
@@ -184,7 +189,7 @@ export function generateReportHtml(opts: GenerateReportOptions): string {
           }</h3>
           <dl class="kv">
             <dt>Observation</dt><dd>${esc(f.observation)}</dd>
-            <dt>Evidence</dt><dd>${f.evidence && f.evidence.length > 0 ? f.evidence.map((s) => `custody seq ${esc(s)}`).join(", ") : "—"}</dd>
+            <dt>Evidence</dt><dd>${f.evidence.map((s) => `<a href="#seq-${s}">custody seq ${s}</a>`).join(", ")}</dd>
             <dt>Limitation</dt><dd>${esc(f.limitation ?? "—")}</dd>
           </dl>
         </div>`,
@@ -192,7 +197,7 @@ export function generateReportHtml(opts: GenerateReportOptions): string {
           .join("\n")
       : `<p style="color:var(--muted)">No findings recorded.</p>`;
 
-  return `<!DOCTYPE html>
+  const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -221,10 +226,10 @@ ${banner}
 
 <h2 class="sec">2. Evidence inventory</h2>
 <table>
-  <thead><tr><th>Evidence SHA-256</th><th>Source image</th><th>First examined by</th><th>First seen (UTC)</th><th>Custody seq</th></tr></thead>
+  <thead><tr><th>Evidence SHA-256</th><th>Target</th><th>Evidence file</th><th>First examined by</th><th>First seen (UTC)</th><th>Custody seq</th></tr></thead>
   <tbody>${evidenceRows}</tbody>
 </table>
-<p style="font-size:.85rem;color:var(--muted)">Acquisition-time and analysis-time hashes must match for each item; any divergence invalidates that item's chain.</p>
+<p style="font-size:.85rem;color:var(--muted)">Target identifies the selected analysis tools. Confirm the source OS independently. Compare each digest with the acquisition record and investigate any difference before relying on the analysis.</p>
 
 <h2 class="sec">3. Chain of custody</h2>
 <table>
@@ -236,7 +241,7 @@ ${banner}
 <dl class="kv">
   <dt>Tools used</dt><dd class="mono">${tools.map(esc).join("<br>") || "—"}</dd>
   <dt>DFA version</dt><dd class="mono">${esc(opts.dfaVersion)}</dd>
-  <dt>Evidence handling</dt><dd>dfa opens evidence read-only and records the SHA-256 of each image in every custody record. dfa does not yet compare these hashes against an acquisition hash, and no hardware write blocker is used. Timestamps come from the analysis host clock. Each successful analysis is recorded in the custody log with hashes of its arguments and output, chained to the previous record. Failed runs are not recorded.</dd>
+  <dt>Evidence handling</dt><dd>DFA opens evidence read-only and records the SHA-256 of each input file in every custody record. A matching user-supplied digest is indicated in the note when checked. The examiner must establish the origin of that digest. DFA cannot verify hardware write protection. Timestamps come from the analysis host clock. Each successful analysis is recorded in the custody log with hashes of its arguments and output, chained to the previous record. Failed runs are not recorded.</dd>
 </dl>
 
 <h2 class="sec">5. Findings</h2>
@@ -248,11 +253,17 @@ ${limitations.map((l) => `  <li>${esc(l)}</li>`).join("\n")}
 </ul>
 
 <footer>
-  <p>This report supports evidentiary value by documenting chain of custody, integrity, methodology and limitations. It does not by itself render evidence admissible — admissibility is determined by the court on the foundation laid by the examiner of record.</p>
+  <p>This report checks links and hashes within the recorded journal. The examiner must verify acquisition, handling, completeness, clock accuracy and each interpretation independently.</p>
   <p>To re-verify: <span class="mono">dfa-agents report --verify --custody &lt;custody.jsonl&gt;</span> or the <span class="mono">dfa_custody_verify</span> MCP tool.</p>
 </footer>
 </div>
 </body>
 </html>
 `;
+  return {
+    html,
+    custodyRecords: records.length,
+    chainOk: verification.ok && !records.length ? null : verification.ok,
+    tipHash,
+  };
 }

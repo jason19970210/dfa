@@ -6,10 +6,10 @@
     "url": "https://github.com/jason19970210/dfa/issues"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.17.0",
-    "zod": "^3.23.8"
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
   },
-  "description": "DFA: Digital Forensics Anything. An MCP server for memory forensics with Volatility 3 and a hash-chained custody log.",
+  "description": "Offline digital forensics MCP server for evidence review across iOS, Android, macOS, Windows and Linux.",
   "devDependencies": {
     "@types/node": "^22.7.0",
     "tsx": "^4.19.0",
@@ -23,7 +23,16 @@
     "dist",
     "skills",
     "README.md",
-    "DISCLAIMER.md"
+    "DISCLAIMER.md",
+    "engines/*.py",
+    "viewer/review.*",
+    "examples/demo.mjs",
+    "ARCHITECTURE.md",
+    "docs/*.md",
+    "docs/review.png",
+    "VALIDATION.md",
+    "ROADMAP.md",
+    "SECURITY.md"
   ],
   "homepage": "https://github.com/jason19970210/dfa#readme",
   "keywords": [
@@ -44,11 +53,17 @@
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsx src/main.ts",
     "doctor": "node dist/main.js doctor",
+    "demo": "npm run build && node examples/demo.mjs",
+    "benchmark": "npm run build && node validation/benchmark.mjs",
+    "validate": "node validation/compare.mjs",
+    "validate:prepare": "python3 validation/prepare.py",
+    "validate:viewer": "node validation/viewer.mjs",
     "lint": "tsc --noEmit -p tsconfig.json",
     "postbuild": "chmod +x dist/main.js",
     "prepack": "npm run build",
     "start": "node dist/main.js",
-    "test": "vitest run --pool=forks"
+    "test": "vitest run --dir src --pool=forks",
+    "check": "npm run lint && npm run build && npm test"
   },
   "type": "module",
   "version": "0.1.0"

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-@@hash@@'">
+<title>DFA · Case review</title>
+<style>@@css@@</style>
+</head>
+<body>
+<noscript>This offline review needs JavaScript for filtering. The examiner can also supply a JSON or CSV export.</noscript>
+<main id="desk">
+<aside id="nav">
+  <div class="brand">
+    <svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+      <path d="M4 15A14 14 0 0 1 32 17V22M3 22v-2m5 8c1-4 1-6 1-11a9 9 0 0 1 18 0c0 4 0 8-1 11M12 31c2-4 2-11 2-14a4 4 0 0 1 8 0c0 6 0 11-2 15m-4 1c2-5 2-12 2-16"/>
+    </svg>
+    <span>DFA</span><small>Case review</small>
+  </div>
+  <div class="rule"></div>
+  <h3>Workspace</h3>
+  <nav id="views" aria-label="Review sections"></nav>
+  <div id="tagSection"><h3>Review labels</h3><nav id="labels" aria-label="Review labels"></nav></div>
+  <div class="bottom">
+    <div class="rule"></div>
+    <strong id="offline">Offline snapshot</strong>
+    <div id="generated" class="sub"></div>
+    <button id="integrity" class="navitem">Verification notes</button>
+  </div>
+</aside>
+<section id="work">
+  <header class="topbar">
+    <button id="menu" aria-label="Toggle navigation">☰</button>
+    <div class="caseHeading"><h1 id="title"></h1><div class="caseLine" id="caseMeta"></div></div>
+    <button class="outline" id="print">Print report</button>
+  </header>
+  <div id="notice" hidden></div>
+  <div class="workspace">
+    <div class="content">
+      <div class="titleRow">
+        <div class="heading"><h2 id="sectionName"></h2><span id="total"></span></div>
+        <button id="reset" class="link" hidden>Clear filters</button>
+      </div>
+      <div id="filters">
+        <label class="search">
+          <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
+          <input id="search" type="search" placeholder="Search records" autocomplete="off" aria-label="Search records">
+        </label>
+        <select id="platform" aria-label="Platform"></select>
+        <select id="source" aria-label="Evidence source"></select>
+      </div>
+      <div id="selection" hidden></div>
+      <section id="chart" aria-label="Event time distribution" hidden>
+        <div class="chartTitle"><span id="range"></span><button class="link" id="clearBucket" hidden>Show all times</button></div>
+        <div id="bars"></div>
+        <div id="axis"></div>
+      </section>
+      <div id="context"></div>
+      <div class="results">
+        <div class="grid" tabindex="0" role="region" aria-label="Results">
+          <table><thead id="columns"></thead><tbody id="items"></tbody></table>
+          <div id="empty" hidden></div>
+        </div>
+        <footer>
+          <span id="pageCount" aria-live="polite"></span>
+          <span class="pages"><button class="outline" id="back">Previous</button><button class="outline" id="next">Next</button></span>
+        </footer>
+      </div>
+    </div>
+    <aside id="details" aria-label="Selected record" tabindex="-1"></aside>
+  </div>
+</section>
+</main>
+<dialog id="method"><form method="dialog"><button aria-label="Close" class="outline">Close</button></form><h2>Verification notes</h2><div id="methodBody"></div></dialog>
+<article id="paper"></article>
+<script id="packet" type="application/json">@@data@@</script>
+<script>@@js@@</script>
+</body>
+</html>

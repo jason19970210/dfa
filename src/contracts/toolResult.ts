@@ -2,7 +2,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { toDfaError } from "./errors.js";
 
 /** Where untrusted bytes came from: the image, the on-disk custody log, or backend output. */
-export type UntrustedSource = "evidence" | "custody" | "backend";
+export type UntrustedSource = "input" | "evidence" | "custody" | "backend";
 
 function provenance(source: UntrustedSource | false) {
   return { provenance: { untrusted_content: source !== false, source: source || "dfa" } };
@@ -10,9 +10,10 @@ function provenance(source: UntrustedSource | false) {
 
 /** Success result. `source` names where untrusted bytes in the payload came from; false = dfa's own data. */
 export function okResult(data: Record<string, unknown>, source: UntrustedSource | false): CallToolResult {
+  const payload = { ...data, ...provenance(source) };
   return {
-    content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
-    structuredContent: data,
+    content: [{ type: "text", text: JSON.stringify(payload) }],
+    structuredContent: payload,
     _meta: provenance(source),
   };
 }
@@ -23,15 +24,10 @@ export function errorResult(err: unknown, source?: UntrustedSource | false): Cal
   const error = {
     code: e.code,
     category: e.category,
-    message: e.message,
+    message: e.message.slice(0, 4096),
     retryable: e.retryable,
     remediation: e.remediation,
   };
-  return {
-    content: [{ type: "text", text: JSON.stringify({ error }, null, 2) }],
-    structuredContent: { error },
-    isError: true,
-    // Backend stderr can echo evidence bytes.
-    _meta: provenance(source ?? (e.category === "backend" ? "backend" : false)),
-  };
+  const origin = source ?? (e.category === "backend" ? "backend" : e.code === "custody_corrupt" ? "custody" : "input");
+  return { ...okResult({ error }, origin), isError: true };
 }

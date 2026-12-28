@@ -4,3 +4,6 @@ dist/
 *.log
 *.tgz
 .dfa/
+__pycache__/
+.ruff_cache/
+.claude/worktrees/

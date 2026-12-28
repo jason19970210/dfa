@@ -1,6 +1,7 @@
-import { chmodSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, readFileSync, writeFileSync } from "node:fs";
+import { tempDir } from "./tempDir.js";
 import { join } from "node:path";
+import { VOLATILITY_PLUGINS } from "../volatility3/plugins.js";
 
 /**
  * A fake `vol` executable for boundary tests: records its argv and prints a
@@ -19,19 +20,20 @@ export interface FakeVol {
   image: string;
 }
 
-export function makeFakeVol(): FakeVol {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "dfa-fakevol-")));
+export function makeFakeVol(plugins = Object.values(VOLATILITY_PLUGINS)): FakeVol {
+  const dir = tempDir("dfa-fakevol-");
   const bin = join(dir, "vol");
   const argvFile = join(dir, "argv.json");
   const outFile = join(dir, "stdout.txt");
   const envFile = join(dir, "env.json");
+  const help = ["Volatility 3 Framework 2.28.2 (fake)", ...plugins.map((name) => `    ${name}.Fake`)].join("\n");
   writeFileSync(
     bin,
     `#!${process.execPath}
 const fs = require("node:fs");
 fs.writeFileSync(${JSON.stringify(argvFile)}, JSON.stringify(process.argv.slice(2)));
 fs.writeFileSync(${JSON.stringify(envFile)}, JSON.stringify({ XDG_CACHE_HOME: process.env.XDG_CACHE_HOME }));
-if (process.argv.includes("--help")) { process.stdout.write("Volatility 3 Framework 2.28.2 (fake)\\n"); process.exit(0); }
+if (process.argv.includes("--help")) { process.stdout.write(${JSON.stringify(help)}); process.exit(0); }
 process.stdout.write(fs.existsSync(${JSON.stringify(outFile)}) ? fs.readFileSync(${JSON.stringify(outFile)}, "utf8") : "[]");
 `,
   );

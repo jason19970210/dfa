@@ -1,0 +1,134 @@
+{
+  "engine": "Volatility 3 Framework 2.28.2",
+  "source": "Two independent direct runs per plugin on Volatility Foundation test data v0.0.1. The Linux and Windows generic pslist tests check process names. PIDs, counts and complete multiset digests were checked directly on these images.",
+  "references": [
+    "https://github.com/volatilityfoundation/volatility3/blob/v2.28.2/test/plugins/linux/linux.py#L17-L25",
+    "https://github.com/volatilityfoundation/volatility3/blob/v2.28.2/test/plugins/windows/windows.py#L20-L34",
+    "https://github.com/volatilityfoundation/volatility3/blob/v2.28.2/volatility3/framework/symbols/linux/extensions/network.py#L547-L600"
+  ],
+  "normalization": "Only the windows.info Symbols path becomes the hash of the referenced file, since the path identifies a host-specific cache location. Keys and sibling rows are sorted. Nested children, duplicate rows and types are retained. Integer literals outside the JS safe range use their exact decimal strings. linux.sockstat uses a complete host-specific digest because Volatility 2.28.2 omitted IPv6 addresses on macOS. Both address fields are checked in the complete native and host-specific digests. Only after both pass, the common digest checks a separate copy with AF_INET6 Source Addr and Destination Addr set to null, the recorded macOS values. This verifies all other fields on both hosts.",
+  "tools": {
+    "dfa_volatility_linux_info": {
+      "rows": 1,
+      "digest": "9bed33883bd04c9e20408aa457eae1a5fc0ae483c6602c6f0dadd017fcf8cb47"
+    },
+    "dfa_volatility_linux_pslist": {
+      "rows": 133,
+      "digest": "7478cca7e281c6835228fcba8815af359359a39d7886d421a5c0f3bd19475234",
+      "contains": {
+        "PID": 1,
+        "COMM": "init"
+      }
+    },
+    "dfa_volatility_linux_pstree": {
+      "rows": 133,
+      "digest": "cba2b41482d2cbb2a850d526cccf02bc511da3ebfc9e7feb7bf71dd05638c4d7"
+    },
+    "dfa_volatility_linux_psscan": {
+      "rows": 321,
+      "digest": "c5032249530e04daea876cd31de4311c80066bf65e124068d9702e1d3f1f8911"
+    },
+    "dfa_volatility_linux_malfind": {
+      "rows": 0,
+      "digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "dfa_volatility_linux_sockstat": {
+      "rows": 1021,
+      "digest": "5663a68dfddd4a0e4754cfbc3eb3a37a4dfec5eacbf0f7bc8999b7efab452ee3",
+      "byHost": {
+        "darwin": {
+          "digest": "5663a68dfddd4a0e4754cfbc3eb3a37a4dfec5eacbf0f7bc8999b7efab452ee3",
+          "missingIPv6": 72
+        },
+        "linux": {
+          "digest": "1e3ac20d4589f4e3148f304f55ff868711add787ad2c60a5c20ecdbf8da4ddbe",
+          "missingIPv6": 0
+        }
+      }
+    },
+    "dfa_volatility_linux_sockscan": {
+      "rows": 404,
+      "digest": "0eae80beddc9028f6a9511c38b7a4502d4cf2049c3d765e6c2ceeb5131218795"
+    },
+    "dfa_volatility_linux_psaux": {
+      "rows": 133,
+      "digest": "53d7b04eb08ddd46727d15d0c66433c26013fffbc0c0138e88495619ab7c36cf"
+    },
+    "dfa_volatility_linux_bash": {
+      "rows": 27,
+      "digest": "8362aff0f6f10515ef2ded4bc2f0809b33c61a0999741d4edde9811ffd6440aa"
+    },
+    "dfa_volatility_linux_envars": {
+      "rows": 1402,
+      "digest": "76a5faca955d82e1d33875ba460a6a2f67f78e986623d1c83f9bbe5aab615231"
+    },
+    "dfa_volatility_linux_lsmod": {
+      "rows": 79,
+      "digest": "8f0bf78849656e02cdf9f494aeb05abc861b410fd949cb9298bf62c60538fc18"
+    },
+    "dfa_volatility_linux_lsof": {
+      "rows": 3795,
+      "digest": "6833a3e0ddab0fd9839b1e41b3edc34c79800635cff52d916870e533c674f551"
+    },
+    "dfa_volatility_linux_mountinfo": {
+      "rows": 13,
+      "digest": "ac8e2b7633225c22588535feccbd0f066a84ebea6b835e76e2e3fd62f384c9e6"
+    },
+    "dfa_volatility_linux_check_afinfo": {
+      "rows": 0,
+      "digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "dfa_volatility_linux_check_syscall": {
+      "rows": 661,
+      "digest": "dea5fc22379e96166f6b0f35020558bd3b40e40f95a37264edfd009f6bb7ba24"
+    },
+    "dfa_volatility_linux_check_modules": {
+      "rows": 0,
+      "digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "dfa_volatility_linux_tty_check": {
+      "rows": 7,
+      "digest": "b31d73c951f9f3a2abed71e6850bfda640b676dc6bf75dd1709bf9fb95b0b1e5"
+    },
+    "dfa_volatility_info": {
+      "rows": 24,
+      "digest": "e50443b5ef0916aa0cf1b9613e4fa92f9c23989f98fef20905233e8f527eb74d"
+    },
+    "dfa_volatility_pslist": {
+      "rows": 120,
+      "digest": "e2a015d6ce92014af7f90557251a5822702becd7833b96c4fc3d6f5d4e6d73ff",
+      "contains": {
+        "PID": 4,
+        "ImageFileName": "System"
+      }
+    },
+    "dfa_volatility_pstree": {
+      "rows": 120,
+      "digest": "0351064ff2483d10eb57028ed89631e5f70db6e5d425bc2daf87f881566143e8"
+    },
+    "dfa_volatility_psscan": {
+      "rows": 121,
+      "digest": "aeb9ce62a234c717c50d5bff547366ca477b084f078b52acbce83a312db95ae2"
+    },
+    "dfa_volatility_malfind": {
+      "rows": 6,
+      "digest": "e3213cb93105c0200a6d98953a68b05b536652ccc3ef306dd2cd691d2edbb2fc"
+    },
+    "dfa_volatility_netscan": {
+      "rows": 108,
+      "digest": "1a29d45cedc28dd0bcac13dc303cb5c2daad9e28fa35e38094b4e5f958cb919a"
+    },
+    "dfa_volatility_cmdline": {
+      "rows": 120,
+      "digest": "248c61cc97e715dbbbe944497819c1dbcc166004936cfc51024961d8b62e2f06"
+    },
+    "dfa_volatility_dlllist": {
+      "rows": 5742,
+      "digest": "901812aabdc32c53b8be11d110545d32ecc3bd8954cb2705c138d989ad62bde7"
+    },
+    "dfa_volatility_filescan": {
+      "rows": 4866,
+      "digest": "2f22607271ff75a53a69dbee48181d9b1872cba3f2f87c1a9ea753d71ae27756"
+    }
+  }
+}
