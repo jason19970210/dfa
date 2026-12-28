@@ -508,3 +508,55 @@ it("discloses integrity warnings for compromised sources in a labelled selection
   expect(data.failedRuns).toBe(1);
   expect(data.sourceVerification).toBe("not_rehashed_at_export");
 });
+it("reports each failing original by ID and finishes checking the other sources", async () => {
+  const { caseId, evidenceId } = await sample();
+  const second = join(root, "second.json");
+  const third = join(root, "third.json");
+  copyFileSync(path, second);
+  copyFileSync(path, third);
+  const { evidenceId: modified } = await call("dfa_evidence_register", { caseId, ...input(), path: second });
+  const { evidenceId: valid } = await call("dfa_evidence_register", { caseId, ...input(), path: third });
+  const before = await call("dfa_case_verify", { caseId });
+  const { unlinkSync } = await import("node:fs");
+  unlinkSync(path);
+  writeFileSync(second, "changed");
+  const verification = await call("dfa_case_verify", { caseId, expectedTip: before.tipHash, rehashSources: true });
+  expect(verification).toMatchObject({
+    ok: false,
+    tipHash: before.tipHash,
+    checks: { journal: true, runs: true, objectsAndCitations: true, sources: "failed" },
+    sourceCheck: {
+      checked: 3,
+      matched: 1,
+      failed: 2,
+      failures: [
+        { evidenceId, code: "evidence_not_found" },
+        { evidenceId: modified, code: "evidence_hash_mismatch" },
+      ],
+    },
+  });
+  expect(JSON.stringify(verification)).not.toContain(root);
+  expect(JSON.stringify(verification.sourceCheck.failures)).not.toContain(valid);
+  expect((await call("dfa_case_verify", { caseId })).tipHash).toBe(before.tipHash);
+});
+
+it("invalidates a rehash result if the case changes during verification", async () => {
+  const { caseId, runId } = await sample();
+  const { VerifiedEvidence } = await import("../evidence/VerifiedEvidence.js");
+  const { verifyCase, addTag } = await import("./service.js");
+  const original = VerifiedEvidence.prototype.prepare;
+  const replacement = vi.spyOn(VerifiedEvidence.prototype, "prepare").mockImplementationOnce(async function (
+    this: InstanceType<typeof VerifiedEvidence>,
+    ...args
+  ) {
+    const result = await original.call(this, ...args);
+    await addTag({ caseId, reference: { runId, rowPath: [0] }, label: "During verification" });
+    return result;
+  });
+  try {
+    const verification = await verifyCase({ caseId, rehashSources: true }, new AbortController().signal);
+    expect(verification).toMatchObject({ ok: false, errorCode: "case_snapshot_changed" });
+  } finally {
+    replacement.mockRestore();
+  }
+});

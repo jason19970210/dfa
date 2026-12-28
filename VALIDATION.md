@@ -22,6 +22,27 @@ results, checks five input digests, 56 rows, 54 UTC events, four
 unresolved times, two findings and a smaller labelled selection. Open
 the printed HTML locally and follow a citation to the original row.
 
+## Optional browser checks
+
+The [viewer exercise](validation/viewer.mjs) uses an isolated temporary
+training case and disposable Playwright contexts. It checks search, the
+first time bucket, navigation, citations, label and platform filters,
+exact field matches, print styles and the absence of external requests.
+It also checks the case-sensitive filenames and row and manifest hashes in
+the print layout. Provision Playwright separately from the runtime.
+
+```bash
+export VIEWER_TEST="$HOME/dfa-viewer-test"
+npm install --prefix "$VIEWER_TEST" --ignore-scripts playwright@1.66.1
+"$VIEWER_TEST/node_modules/.bin/playwright" install chromium firefox webkit
+NODE_PATH="$VIEWER_TEST/node_modules" npm run validate:viewer
+```
+
+Pass `-- chromium` to run a single engine. `DFA_TEST_CHROMIUM`,
+`DFA_TEST_FIREFOX` and `DFA_TEST_WEBKIT` can select compatible local test
+executables. The browser exercise passed on macOS in Chromium 153,
+Firefox 162 and WebKit 27.2 at 1440×900, 1024×768 and 390×844.
+
 ## Public memory images
 
 Use a fresh installation of Python 3.11 or 3.12, Node.js 22 or 24 and

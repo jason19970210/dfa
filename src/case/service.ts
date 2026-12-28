@@ -242,6 +242,14 @@ export function checkObjects(store: CaseStore, s: model.Snapshot) {
     if (r.status !== "succeeded") continue;
     const meta = JSON.parse(store.read(r.manifestHash!).toString("utf8"));
     if (
+      meta.schema !== 1 ||
+      meta.invocation?.caseId !== s.caseId ||
+      meta.startedAt !== r.startedAt ||
+      meta.endedAt !== r.endedAt ||
+      !Array.isArray(meta.argv) ||
+      !meta.argv.every((item: unknown) => typeof item === "string") ||
+      !meta.engine ||
+      typeof meta.engine !== "object" ||
       meta.caseId !== s.caseId ||
       meta.runId !== r.runId ||
       meta.invocation.evidenceId !== r.evidenceId ||
@@ -267,6 +275,36 @@ export function checkObjects(store: CaseStore, s: model.Snapshot) {
   const orphans = readdirSync(store.objects).filter((f) => !seen.has(f));
   return { objects: seen.size, unreferencedObjects: orphans.slice(0, 50), unreferencedCount: orphans.length };
 }
+async function verifySources(store: CaseStore, s: model.Snapshot, signal: AbortSignal) {
+  const pending = new Map<string, () => void>();
+  const errors: { evidenceId: string; code: string }[] = [];
+  for (const ev of s.evidence.values()) {
+    try {
+      const { guard, path } = evidenceSource(store, ev);
+      const { check } = await guard.prepare(path, { expectedSha256: ev.sha256, signal });
+      pending.set(ev.evidenceId, check);
+    } catch (error) {
+      if (signal.aborted) throw error;
+      errors.push({ evidenceId: ev.evidenceId, code: toDfaError(error).code });
+    }
+  }
+  // A source checked early may have changed while a later source was hashed.
+  for (const [evidenceId, check] of pending) {
+    try {
+      check();
+    } catch (error) {
+      errors.push({ evidenceId, code: toDfaError(error).code });
+    }
+  }
+  return {
+    checked: s.evidence.size,
+    matched: s.evidence.size - errors.length,
+    failed: errors.length,
+    failures: errors.slice(0, 100),
+    truncated: errors.length > 100,
+  };
+}
+
 export async function verifyCase(q: z.infer<typeof model.verifyInput>, signal: AbortSignal) {
   const checks = {
     journal: false,
@@ -281,17 +319,24 @@ export async function verifyCase(q: z.infer<typeof model.verifyInput>, signal: A
     checks.runs = ![...s.runs.values()].some((r) => r.status === "running");
     const objects = checkObjects(store, s);
     checks.objectsAndCitations = true;
-    if (q.rehashSources) {
-      for (const ev of s.evidence.values()) {
-        const { guard, path } = evidenceSource(store, ev);
-        await guard.prepare(path, { expectedSha256: ev.sha256, signal });
-      }
-      checks.sources = "matched";
+    const sourceCheck = q.rehashSources ? await verifySources(store, s, signal) : undefined;
+    if (sourceCheck) checks.sources = sourceCheck.failed ? "failed" : "matched";
+    if (store.snapshot().tipHash !== s.tipHash) {
+      return {
+        caseId: q.caseId,
+        ok: false,
+        checks,
+        errorCode: "case_snapshot_changed",
+        tipHash: s.tipHash,
+        sourceCheck,
+      };
     }
     const compromised = [...s.evidence.values()].filter((e) => e.compromised).map((e) => e.evidenceId);
     return {
       caseId: q.caseId,
-      ok: checks.runs && !compromised.length,
+      ok: checks.runs && !compromised.length && !sourceCheck?.failed,
+      sourceCheck,
+      errorCode: sourceCheck?.failures[0]?.code,
       checks,
       compromised,
       tipHash: s.tipHash,

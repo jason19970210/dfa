@@ -42,6 +42,8 @@ a second, two-row JSON selection. The generated case stays under a new
 `training-*` directory inside `DFA_HOME` or the ignored `.dfa/` directory.
 Use its printed `home` as `DFA_HOME` to reopen it in the CLI.
 
+![Offline HTML review of the synthetic Atlas case showing the UTC timeline, labels and source fields](docs/review.png)
+
 ## Quick start
 
 Use Node.js 22 or 24 and Python 3.11+ on Linux or macOS. Run these commands

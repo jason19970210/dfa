@@ -233,4 +233,22 @@ export async function runStdioServer(): Promise<void> {
   const server = createServer();
   const transport = new StdioServerTransport();
   await server.connect(transport);
+  // StdioServerTransport does not subscribe to EOF. Closing the server
+  // aborts each in-flight request through the SDK. Let the child-process
+  // close callbacks persist cancellations before Node drains the event loop.
+  let closing = false;
+  function shutdown(code: number) {
+    if (closing) return;
+    closing = true;
+    process.exitCode = code;
+    void server.close().catch(() => {
+      process.exitCode = 1;
+    });
+  }
+  process.once("SIGINT", () => shutdown(130));
+  process.once("SIGTERM", () => shutdown(143));
+  process.stdin.once("end", () => shutdown(0));
+  process.stdin.once("close", () => shutdown(0));
+  process.stdin.once("error", () => shutdown(1));
+  process.stdout.once("error", () => shutdown(1));
 }

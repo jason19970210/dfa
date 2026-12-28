@@ -822,6 +822,19 @@ dialog form {
   }
   #paper h3 {
     margin: 4mm 0 1mm;
+    text-transform: none;
+    font-size: 11pt;
+    letter-spacing: normal;
+    color: #162c37;
+  }
+  #paper h2,
+  #paper h3 {
+    break-after: avoid;
+  }
+  #paper h1,
+  #paper h3,
+  #paper p {
+    white-space: pre-wrap;
   }
   #paper p {
     margin: 2mm 0;

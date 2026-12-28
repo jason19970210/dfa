@@ -568,7 +568,7 @@ function buildReport() {
   append(root, "h3", "DFA / Forensic case review");
   append(root, "h1", data.title);
   append(root, "p", data.examiner + " · " + displayDate(data.generatedAt));
-  append(root, "p", data.caseId, "mono");
+  append(root, "p", data.caseId + " · DFA " + data.version, "mono");
   append(
     root,
     "p",
@@ -586,7 +586,7 @@ function buildReport() {
     const part = append(root, "section");
     append(part, "h3", (platforms[e.target] || "Unknown") + " / " + e.name);
     append(part, "p", e.evidenceId + " · " + e.hashStatus + (e.compromised ? " · Changed" : ""));
-    append(part, "p", e.sha256, "mono");
+    append(part, "p", "SHA-256 · " + e.sha256, "mono");
     if (e.parent) append(part, "p", "Derived from " + e.parent.evidenceId + " · " + e.parent.locator);
   }
   append(root, "h2", "Findings and cited records");
@@ -599,29 +599,22 @@ function buildReport() {
     for (const ref of f.references) {
       const row = rowIndex.get(key(ref));
       append(part, "p", row.evidenceId + " / " + row.runId + " / Row " + row.rowPath.join("."), "mono");
+      append(part, "p", "Row SHA-256 · " + row.rowHash, "mono");
       append(part, "pre", JSON.stringify(row.fields, null, 2));
     }
   }
   append(root, "h2", "Run history");
-  for (const r of data.runs)
-    append(
-      root,
-      "p",
-      r.runId +
-        " · " +
-        r.evidenceId +
-        " · " +
-        r.operation +
-        " · " +
-        r.status +
-        " " +
-        (r.parameters && Object.keys(r.parameters).length ? val(r.parameters) : "") +
-        " " +
-        (r.errorCode || "") +
-        " " +
-        (r.notes || []).join(" "),
-      "mono",
-    );
+  for (const r of data.runs) {
+    const part = append(root, "section");
+    append(part, "h3", r.operation + " · " + r.status);
+    append(part, "p", r.runId + " · " + r.evidenceId, "mono");
+    append(part, "p", r.startedAt + " — " + r.endedAt, "mono");
+    if (r.engine) append(part, "p", [r.engine.name, r.engine.version, r.engine.method].join(" · "));
+    if (r.parameters && Object.keys(r.parameters).length) append(part, "p", val(r.parameters), "mono");
+    if (r.manifestHash) append(part, "p", "Manifest SHA-256 · " + r.manifestHash, "mono");
+    if (r.errorCode) append(part, "p", r.errorCode);
+    for (const note of r.notes || []) append(part, "p", note);
+  }
   append(root, "h2", "Verification and limits");
   append(root, "p", "Journal tip · " + data.tipHash, "mono");
   for (const l of data.limits) append(root, "p", l);

@@ -29,6 +29,7 @@
     "examples/demo.mjs",
     "ARCHITECTURE.md",
     "docs/*.md",
+    "docs/review.png",
     "VALIDATION.md",
     "ROADMAP.md",
     "SECURITY.md"
@@ -55,6 +56,7 @@
     "demo": "npm run build && node examples/demo.mjs",
     "validate": "node validation/compare.mjs",
     "validate:prepare": "python3 validation/prepare.py",
+    "validate:viewer": "node validation/viewer.mjs",
     "lint": "tsc --noEmit -p tsconfig.json",
     "postbuild": "chmod +x dist/main.js",
     "prepack": "npm run build",

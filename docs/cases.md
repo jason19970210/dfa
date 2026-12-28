@@ -70,6 +70,12 @@ digests independently. A later journal append changes the tip. To verify
 a recipient's copy of an export, compare `shasum -a 256 /path/to/export` to
 the digest received through a separate trusted channel before opening it.
 
+With `rehashSources`, `sourceCheck` counts all checked, matched and failed
+sources and identifies up to 100 failures by evidence ID and code. A missing
+file does not suppress checks on the remaining files. Verification leaves
+the journal unchanged. A concurrent change to the case returns
+`case_snapshot_changed`. Recheck with the appropriate checkpoint.
+
 ## Review queries
 
 The CLI and MCP accept the same argument object. Substitute the actual IDs

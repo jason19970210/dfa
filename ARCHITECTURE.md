@@ -42,7 +42,10 @@ MCP client                    CLI case actions
    Output caps, timeouts, cancellation, process-group termination and
    pipe-drain checks bound execution. Linux can apply address-space limits
    via `prlimit`. These measures do not provide a sandbox. One analysis
-   runs per server at a time. Keep the engines and their environment trusted.
+   runs per server at a time. Stdio EOF, SIGTERM and SIGINT close the MCP
+   server so its active requests can cancel their child processes and
+   record terminal events. A hard kill can still require case recovery.
+   Keep the engines and their environment trusted.
 5. A result has parsed rows, columns, source and execution information.
    Volatility JSON handling preserves unsafe integers as decimal strings
    and validates child arrays. Invalid and oversized output fails the run.
